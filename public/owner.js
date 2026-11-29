@@ -39,17 +39,17 @@ async function load(){
   const s=await r.json();
   if(s.loggedIn){if(location.pathname==='/admin'){location.replace('/#admin=session');return}$('ownerEmail').textContent=s.email;$('senderSettings').hidden=!s.sender;if(s.sender)renderSender(s.sender);show('dashboard','Account settings');return}
   $('ownerSetup').hidden=!s.setupRequired;
-  if(hash.has('signup')){show('signupForm','Create your organiser account');return}
-  show('loginForm','Calendar Creator Sign-in');
+  if(hash.has('signup')){show('signupForm','Create your Calendar Post account');return}
+  show('loginForm','Sign in to Calendar Post');
 }
 
 $('ownerSetup').onclick=()=>show('setupForm','Set up the owner account');
-$('signupLink').onclick=()=>show('signupForm','Create your organiser account');
-$('signupBack').onclick=()=>show('loginForm','Calendar Creator Sign-in');
+$('signupLink').onclick=()=>show('signupForm','Create your Calendar Post account');
+$('signupBack').onclick=()=>show('loginForm','Sign in to Calendar Post');
 $('signupForm').onsubmit=busy($('signupForm'),async()=>{await call('signup',{email:$('signupEmail').value,password:$('signupPassword').value});location.assign('/#admin=session')});
 $('loginForm').onsubmit=busy($('loginForm'),async()=>{await call('login',{email:$('loginEmail').value,password:$('loginPassword').value});location.assign('/#admin=session')});
 $('showForgot').onclick=()=>{say('');$('forgotEmail').value=$('loginEmail').value;show('forgotForm','Reset your password')};
-$('backToLogin').onclick=()=>{say('');show('loginForm','Calendar Creator Sign-in')};
+$('backToLogin').onclick=()=>{say('');show('loginForm','Sign in to Calendar Post')};
 $('forgotForm').onsubmit=busy($('forgotForm'),async()=>{const r=await call('forgot',{email:$('forgotEmail').value});say(r.message,'ok')});
 $('resetForm').onsubmit=busy($('resetForm'),async()=>{
   if($('resetPassword').value!==$('resetConfirm').value)throw Error('The passwords do not match.');
