@@ -80,6 +80,14 @@ function restoreProgress(){opened.clear()}
 function saveProgress(){}
 const paintings=["scenes/village-christmas-carollers","scenes/victorian-christmas-by-the-fireside","scenes/christmas-eve-in-london"];
 const street=document.querySelector('.street');
+const mobileWindows=Array.from({length:25},(_,index)=>[12.5+(index%5)*18.75,12+Math.floor(index/5)*19]);
+function placeWindows(){
+  const points=matchMedia('(max-width: 880px)').matches?mobileWindows:windows;
+  for(const [index,button] of Array.from(el('grid').children).entries()){
+    const [x,y]=points[index];button.style.left=x+'%';button.style.top=y+'%';
+  }
+}
+window.addEventListener('resize',placeWindows,{passive:true});
 const defaultCalendarScene='Cotswold Christmas';
 street.style.setProperty('--street','url(/hd/'+themeImage(defaultCalendarScene)+'.webp)');
 function themeImage(name){
@@ -87,7 +95,7 @@ function themeImage(name){
 }
 function showOpened(button,n){
   button.classList.add('opened');
-  button.setAttribute('aria-label',n+' December, opened. Revisit postcard');
+  button.setAttribute('aria-label',n+' December, opened. Revisit window');
   button.style.setProperty('--picture','url(/'+paintings[(n-1)%3]+'.webp)');
   button.style.setProperty('--crop',(12+(n*19)%76)+'% '+(24+(n*13)%56)+'%');
 }
@@ -147,6 +155,7 @@ async function refresh(){
     if(opened.has(n))showOpened(b,n);
     b.onclick=()=>openDay(n);el('grid').append(b);
   }
+  placeWindows();
 }
 let studioCalendarId='',studioPreviewKind='sample';
 function setStudioPreview(kind,id){
@@ -163,10 +172,10 @@ async function openDay(n){
   const current=++request;day=n;el('uploadFilename').textContent='';el('postNote').hidden=true;
   el('card').hidden=true;el('media').replaceChildren();
   if(objectUrl) URL.revokeObjectURL(objectUrl);
-  el('date').textContent=n+' December';el('photo').hidden=true;el('upload').hidden=role==='admin'||!state.guest;
+  el('date').textContent=n+' December';el('popupPosition').textContent='Window '+n+' of 25';el('previousWindow').disabled=n<=1;el('nextWindow').disabled=n>=25;el('photo').hidden=true;el('upload').hidden=role==='admin'||!state.guest;
   el('upload').querySelector('input').value='';
   if(!el('popup').open)el('popup').showModal();
-  el('notice').textContent='Opening your door…';
+  el('notice').textContent='Opening your window…';
   if(demo||(role==='admin'&&!selectedId)){
     const [scene,note]=(demo||studioPreviewKind==='sample'&&role==='admin')?(samples[n-1]||[sampleScenes[(n-4)%sampleScenes.length],'']):[sampleScenes[(n-1)%sampleScenes.length],''];
     const img=new Image();img.src='/'+themeImage(scene)+'.webp';img.alt=scene;
@@ -180,7 +189,7 @@ async function openDay(n){
     const cardResponse=await fetch(doorEndpoint+'?'+query,{headers});
     if(current!==request)return;
     if(!cardResponse.ok){
-      el('notice').textContent=cardResponse.status===423?'This door opens on '+n+' December.':cardResponse.status===403?'Use the guest link from your sender to open this door.':'This postcard could not load. Please reopen the door.';
+      el('notice').textContent=cardResponse.status===423?'This window opens on '+n+' December.':cardResponse.status===403?'Use the guest link from your sender to open this door.':'This window could not load. Please reopen it.';
       return;
     }
     const card=await cardResponse.json();
@@ -203,13 +212,15 @@ async function openDay(n){
     el('notice').textContent='';
 
     if(current!==request)return;
-    if(!r.ok){el('notice').textContent=r.status===404?'':r.status===423?'This door opens on '+n+' December.':r.status===403?'Open the invitation link from your sender to view the photo.':'Could not load this photo. Please try again.';return}
+    if(!r.ok){el('notice').textContent=r.status===404?'':r.status===423?'This window opens on '+n+' December.':r.status===403?'Open the invitation link from your sender to view the photo.':'Could not load this photo. Please try again.';return}
     const blob=await r.blob();if(current!==request)return;
     objectUrl=URL.createObjectURL(blob);el('photo').src=objectUrl;el('photo').alt='Your photo for '+n+' December';el('photo').hidden=false;el('notice').textContent='';
   }catch{if(current===request)el('notice').textContent='Connection lost. Please try again.'}
 }
 el('popup').addEventListener('close',()=>{request++;el('media').replaceChildren()});
 el('close').onclick=()=>el('popup').close();
+el('previousWindow').onclick=()=>{if(day>1)openDay(day-1)};
+el('nextWindow').onclick=()=>{if(day<25)openDay(day+1)};
 el('share').onclick=async()=>{
   const url=shareOrigin+'/#gift='+state.guest+'&topic='+encodeURIComponent(chosenTopic);
   try{await navigator.clipboard.writeText(url);el('share').textContent='Guest link copied'}catch{prompt('Copy your guest link',url)}
