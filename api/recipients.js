@@ -178,6 +178,7 @@ export default async function handler(req,res){
       const email=String(input.email||'').trim();
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw bad('Enter a valid email.');
       const interests=(input.interests==null || (Array.isArray(input.interests)&&!input.interests.length))?[]:categories(input.interests),background=requireChoice(input.background,backgrounds);
+      const topicsChanged=JSON.stringify(c?.interests||[])!==JSON.stringify(interests);
       const indexes=[];
       const doors=Array.from({length:25},(_,i)=>{
         const old=c?.doors[i],category=interests.length?interests[i%interests.length]:'Christmas';
@@ -185,7 +186,7 @@ export default async function handler(req,res){
           const scene=backgrounds[i%backgrounds.length];
           return {category,background:'',note:old?.note||'',custom:false,media:{id:'scene:'+scene,scene,title:scene,matchType:'festive'}};
         }
-        if(old&&(old.custom||(c.interests?.length&&old.category===category)))return old;
+        if(old&&(old.custom||(!topicsChanged&&c.interests?.length&&old.category===category)))return old;
         indexes.push(i);return {category,background:'',note:old?.note||'',custom:false};
       });
       await populate(doors,indexes);
