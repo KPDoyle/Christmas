@@ -27,11 +27,19 @@ fetch('/api/owner?action=status',{credentials:'same-origin'}).then(r=>r.ok?r.jso
 }).catch(()=>{});
 let current=null,busy=false,activeDay=1,pendingBackgroundFile=null,pendingBackgroundUrl='',clearCustomBackgroundOnSave=false;
 let creatingCalendar=false;
+function updatePreviewDescription(){
+  const hasUploaded=Boolean(pendingBackgroundUrl||(current?.customBackground&&!clearCustomBackgroundOnSave));
+  const background=hasUploaded?'Your uploaded background':(el('calBg').value||'Cotswold Christmas');
+  const topics=el('categories').value.trim()||'Christmas pictures';
+  const summary=topics.length>120?topics.slice(0,117)+'…':topics;
+  el('studioPreviewDescription').textContent='Background: '+background+' · Window topics: '+summary+'. Topic choices guide the content created for all 25 windows.';
+}
 function updatePreviewContext(){
   const drafting=!current && (creatingCalendar || (calendarBaseline && calendarChanged()));
   const kind=current?'saved':drafting?'draft':'sample';
   setStudioPreview(kind,current?.id||'');
-  el('studioPreviewTitle').textContent='Calendar Preview';
+  el('studioPreviewTitle').textContent='Live calendar preview';
+  updatePreviewDescription();
 }
 el('recipientForm').addEventListener('input',updatePreviewContext);
 el('recipientForm').addEventListener('change',updatePreviewContext);
@@ -39,14 +47,27 @@ let activeSection='recipientForm';
 const sectionButtons=Array.from(el('studioSections').querySelectorAll('button'));
 function showSection(id){
   activeSection=id;
+  const labels={recipientForm:'Recipient & style',windowSection:'Windows',shareSection:'Preview & share'};
+  const index=sectionButtons.findIndex(button=>button.dataset.section===id);
+  el('stepProgress').hidden=false;
+  el('stepProgress').textContent='Step '+(index+1)+' of 3 · '+labels[id];
   for(const button of sectionButtons){
     const selected=button.dataset.section===id;
     el(button.dataset.section).hidden=!selected;
+    button.disabled=!current&&button.dataset.section!=='recipientForm';
     if(selected)button.setAttribute('aria-current','step');
     else button.removeAttribute('aria-current');
   }
 }
 for(const button of sectionButtons)button.onclick=()=>showSection(button.dataset.section);
+el('continueToShare').onclick=()=>{
+  if(drafts.size){
+    status.textContent='Save your changed window notes before continuing to preview and share.';
+    const firstDraft=[...drafts.keys()].sort((a,b)=>a-b)[0];
+    el('editDay').value=String(firstDraft);door();el('saveNote').focus();return;
+  }
+  showSection('shareSection');requestAnimationFrame(()=>el('inviteHeading').focus());
+};
 const drafts=new Map();
 const windowFields=['dayNote'];
 const calendarFields=['recipientEmail','categories','calBg','recipientName','senderName','dedication'];
@@ -107,6 +128,7 @@ function previewLetter(){
 for(const id of ['recipientName','senderName','dedication'])el(id).addEventListener('input',previewLetter);
 function previewArt(){
   previewLetter();
+  updatePreviewDescription();
   const selected=el('calBg').value;
   if(!selected)return;
   const theme=themeImage(selected);
@@ -199,6 +221,7 @@ function updatePhotoTile(day,src){
   }
 }
 function display(c){
+  creatingCalendar=!c;
   clearCustomBackgroundOnSave=false;
   if(studioCalendarId!==(c?.id||'')){
     photoRequest++;showPhoto(null);doorPhotos.clear();
@@ -219,10 +242,10 @@ function display(c){
   el('openStudioPreview').hidden=!c;
   current=c;el('recipientEmail').value=c?.email||'';el('categories').value=formatInterests(c?.interests||[]);
   backgroundsMenu.value=defaultCalendarScene;
-  el('studioSections').hidden=!c;
+  el('studioSections').hidden=!(c||creatingCalendar);
   showSection(c?activeSection:'recipientForm');
   el('delivery').hidden=!c;el('library').value=c?.id||'';
-  el('build').textContent=c?'Save calendar changes':'Create calendar';
+  el('build').textContent=c?'Save calendar changes':'Create calendar and continue';
   if(!c){calendarBaseline=JSON.stringify(values(calendarFields));updatePreviewContext();previewArt();return;}
   el('calBg').value=c.background;
   updatePreviewContext();
