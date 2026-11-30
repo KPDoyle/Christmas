@@ -287,7 +287,7 @@ function display(c){
   }));
   for(const [day,src] of doorPhotos)updatePhotoTile(day,src);
   const url=shareOrigin+'/#calendar='+c.invite;
-  el('inviteUrl').value=url;el('previewInvite').href='/#calendar='+c.test+'&preview=1';
+  el('inviteUrl').value=url;el('previewInvite').href='/#calendar='+c.test+'&preview=1';el('sharePreviewFrame').src=el('previewInvite').href;
   el('openStudioPreview').href=el('previewInvite').href;
   el('previewInvite').target='_blank';el('previewInvite').rel='noopener';
   el('mailInvite').href='mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('Your Christmas advent calendar')+'&body='+encodeURIComponent('A little Christmas surprise for you. Open a window each day in December.\n\n'+url);
