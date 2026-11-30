@@ -1,7 +1,7 @@
 (()=>{
 const $=id=>document.getElementById(id);
 const forms=['signupForm','loginForm','forgotForm','resetForm','setupForm','dashboard'];
-const show=(id,title)=>{for(const f of forms)$(f).hidden=f!==id;if(title)$('title').textContent=title};
+const show=(id,title)=>{say('');for(const f of forms)$(f).hidden=f!==id;if(title)$('title').textContent=title};
 const say=(text,tone)=>{const m=$('message');m.textContent=text||'';m.className=tone||''};
 const hash=new URLSearchParams(location.hash.slice(1));
 const resetToken=hash.get('reset');
@@ -16,6 +16,7 @@ async function call(action,data){
 function busy(form,fn){
   return async e=>{
     e.preventDefault();
+    say('');
     const buttons=form.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);
     try{await fn()}catch(err){say(err.message,'warning')}
     finally{buttons.forEach(b=>b.disabled=false)}
