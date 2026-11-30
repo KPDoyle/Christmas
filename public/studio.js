@@ -267,8 +267,8 @@ function display(c){
   el('previewInvite').target='_blank';el('previewInvite').rel='noopener';
   el('mailInvite').href='mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('Your Christmas advent calendar')+'&body='+encodeURIComponent('A little Christmas surprise for you. Open a window each day in December.\n\n'+url);
   let option=Array.from(el('library').options).find(o=>o.value===c.id);
-  if(!option){option=new Option(c.email,c.id);el('library').add(option)}
-  option.textContent=c.email+' · '+c.id.slice(-6);el('library').value=c.id;door();
+  if(!option){option=new Option(c.email||'Untitled calendar',c.id);el('library').add(option);el('templateLibrary').add(new Option((c.email||'Untitled calendar')+' · '+c.id.slice(-6),c.id))}
+  option.textContent=(c.email||'Untitled calendar')+' · '+c.id.slice(-6);el('library').value=c.id;door();
 }
 async function work(action){
   if(busy)return;busy=true;studio.inert=true;status.textContent='Working…';
@@ -279,6 +279,26 @@ async function open(id){
   if(hasEdits()&&!confirm('Discard your unsaved edits and open another calendar?')){el('library').value=current?.id||'';return}
   const c=id?await api(id):null;creatingCalendar=!id;drafts.clear();el('editDay').value='1';activeSection='recipientForm';display(c);status.textContent='';
 }
+function showCalendarStart(panel=''){
+  el('calendarStart').hidden=Boolean(panel);
+  el('openCalendarPanel').hidden=panel!=='open';
+  el('templateCalendarPanel').hidden=panel!=='template';
+}
+el('startNewCalendar').onclick=()=>{showCalendarStart();work(async()=>{await open('');el('calendarStart').hidden=true})};
+el('startOpenCalendar').onclick=()=>showCalendarStart('open');
+el('startFromTemplate').onclick=()=>showCalendarStart('template');
+document.querySelectorAll('.choiceBack').forEach(button=>button.onclick=()=>showCalendarStart());
+el('templateLibrary').onchange=e=>{el('duplicateTemplate').disabled=!e.target.value};
+el('duplicateTemplate').onclick=()=>work(async()=>{
+  const sourceId=el('templateLibrary').value;
+  if(!sourceId)throw Error('Choose a calendar to use as a template.');
+  const copy=await api(sourceId,post({}),undefined,{clone:'1'});
+  showCalendarStart();
+  el('calendarStart').hidden=true;
+  display(copy);
+  status.textContent='Template copied. Add the new recipient’s email and message, then save the calendar.';
+  el('recipientEmail').focus();
+});
 el('library').onchange=e=>work(async()=>{
   try{await open(e.target.value)}catch(error){el('library').value=current?.id||'';throw error}
 });
@@ -441,7 +461,7 @@ api().then(async data=>{
     group.append(...scenes.map(scene=>new Option(scene,scene)));return group;
   }));
   for(let i=1;i<=25;i++)el('editDay').add(new Option(i+' December',String(i)));
-  for(const c of data.calendars)el('library').add(new Option(c.email+' · '+c.id.slice(-6),c.id));
+  for(const c of data.calendars){const label=(c.email||'Untitled calendar')+' · '+c.id.slice(-6);el('library').add(new Option(label,c.id));el('templateLibrary').add(new Option(label,c.id));}
   const edit=params.get('edit');
   if(edit && data.calendars.some(c=>c.id===edit))await open(edit);else display(null);
 }).catch(e=>{studio.hidden=false;status.textContent=e.message});
