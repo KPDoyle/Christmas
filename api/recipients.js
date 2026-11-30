@@ -87,6 +87,26 @@ export default async function handler(req,res){
     }
     const c=id?await read(pathFor(id)):null;
     if(admin&&c&&!owns(c))return res.status(404).send('Calendar not found.');
+    if(req.method==='POST'&&req.query.clone==='1'){
+      if(!admin||!c)throw bad('Choose a saved calendar to copy.');
+      const cloneId=randomBytes(16).toString('hex');
+      let backgroundPath='';
+      if(c.backgroundPath){
+        const background=await get(c.backgroundPath,{access:'private',useCache:false});
+        if(background?.statusCode===200){
+          backgroundPath='recipient-backgrounds/'+cloneId+'/'+randomBytes(12).toString('hex')+'.jpg';
+          await put(backgroundPath,Buffer.from(await new Response(background.stream).arrayBuffer()),{access:'private',allowOverwrite:true,contentType:'image/jpeg',cacheControlMaxAge:60});
+        }
+      }
+      const clone={...c,id:cloneId,email:'',recipientName:'',senderName:'',dedication:'',backgroundPath,doors:JSON.parse(JSON.stringify(c.doors)),organiser:session.account.email,version:randomBytes(12).toString('hex')};
+      for(let day=1;day<=25;day++){
+        const photo=await get('recipient-photos/'+id+'/'+day+'.jpg',{access:'private',useCache:false});
+        if(photo?.statusCode===200)await put('recipient-photos/'+cloneId+'/'+day+'.jpg',Buffer.from(await new Response(photo.stream).arrayBuffer()),{access:'private',allowOverwrite:true,contentType:'image/jpeg'});
+      }
+      if((await read(pathFor(id)))?.version!==c.version)throw Object.assign(new Error('The template changed while it was being copied. Please try again.'),{status:409});
+      await put(pathFor(cloneId),JSON.stringify(clone),{access:'private',allowOverwrite:false,contentType:'application/json'});
+      return res.json(view(clone));
+    }
     if(req.method==='DELETE'){
       if(!admin)return res.status(403).end();
       if(!validId||req.query.day)throw bad('Select a saved calendar.');
