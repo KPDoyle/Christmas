@@ -46,6 +46,7 @@ el('recipientForm').addEventListener('change',()=>{updatePreviewContext();update
 let activeSection='recipientForm';
 const sectionButtons=Array.from(el('studioSections').querySelectorAll('button'));
 function showSection(id){
+  el('backToCalendarOptions').hidden=false;
   activeSection=id;
   const labels={recipientForm:'Recipient & style',windowSection:'Windows',shareSection:'Preview & share'};
   const index=sectionButtons.findIndex(button=>button.dataset.section===id);
@@ -318,6 +319,7 @@ async function open(id){
   const c=id?await api(id):null;templateSource=null;templateSourceId='';creatingCalendar=!id;drafts.clear();el('editDay').value='1';activeSection='recipientForm';display(c);if(c){el('calendarStart').hidden=true;el('openCalendarPanel').hidden=true;el('templateCalendarPanel').hidden=true}status.textContent='';
 }
 function showCalendarStart(panel=''){
+  el('backToCalendarOptions').hidden=true;
   el('calendarStart').hidden=Boolean(panel);
   el('openCalendarPanel').hidden=panel!=='open';
   el('templateCalendarPanel').hidden=panel!=='template';
