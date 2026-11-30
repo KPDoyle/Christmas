@@ -277,7 +277,7 @@ async function work(action){
 }
 async function open(id){
   if(hasEdits()&&!confirm('Discard your unsaved edits and open another calendar?')){el('library').value=current?.id||'';return}
-  const c=id?await api(id):null;creatingCalendar=!id;drafts.clear();el('editDay').value='1';activeSection='recipientForm';display(c);status.textContent='';
+  const c=id?await api(id):null;creatingCalendar=!id;drafts.clear();el('editDay').value='1';activeSection='recipientForm';display(c);if(c){el('calendarStart').hidden=true;el('openCalendarPanel').hidden=true;el('templateCalendarPanel').hidden=true}status.textContent='';
 }
 function showCalendarStart(panel=''){
   el('calendarStart').hidden=Boolean(panel);
