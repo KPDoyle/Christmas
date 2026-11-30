@@ -25,10 +25,10 @@ fetch('/api/owner?action=status',{credentials:'same-origin'}).then(r=>r.ok?r.jso
   if(warn)note.style.cssText='background:#fff3cd;color:#5a4300;border:1px solid #c79100;padding:.6rem;border-radius:.3rem';
   if(warn)studio.prepend(note);else el('accountSettings').append(note);
 }).catch(()=>{});
-let current=null,busy=false,activeDay=1,pendingBackgroundFile=null,pendingBackgroundUrl='',clearCustomBackgroundOnSave=false;
+let current=null,busy=false,activeDay=1,pendingBackgroundFile=null,pendingBackgroundUrl='',clearCustomBackgroundOnSave=false,templateSource=null,templateSourceId='';
 let creatingCalendar=false;
 function updatePreviewDescription(){
-  const hasUploaded=Boolean(pendingBackgroundUrl||(current?.customBackground&&!clearCustomBackgroundOnSave));
+  const hasUploaded=Boolean(pendingBackgroundUrl||((current?.customBackground||templateSource?.customBackground)&&!clearCustomBackgroundOnSave));
   const background=hasUploaded?'Your uploaded background':(el('calBg').value||'Cotswold Christmas');
   const topics=el('categories').value.trim()||'Christmas pictures';
   const summary=topics.length>120?topics.slice(0,117)+'…':topics;
@@ -36,13 +36,13 @@ function updatePreviewDescription(){
 }
 function updatePreviewContext(){
   const drafting=!current && (creatingCalendar || (calendarBaseline && calendarChanged()));
-  const kind=current?'saved':drafting?'draft':'sample';
-  setStudioPreview(kind,current?.id||'');
+  const kind=current||templateSourceId?'saved':drafting?'draft':'sample';
+  setStudioPreview(kind,current?.id||templateSourceId||'');
   el('studioPreviewTitle').textContent='Live calendar preview';
   updatePreviewDescription();
 }
-el('recipientForm').addEventListener('input',updatePreviewContext);
-el('recipientForm').addEventListener('change',updatePreviewContext);
+el('recipientForm').addEventListener('input',()=>{updatePreviewContext();updateCalendarEditStatus()});
+el('recipientForm').addEventListener('change',()=>{updatePreviewContext();updateCalendarEditStatus()});
 let activeSection='recipientForm';
 const sectionButtons=Array.from(el('studioSections').querySelectorAll('button'));
 function showSection(id){
@@ -59,7 +59,13 @@ function showSection(id){
     else button.removeAttribute('aria-current');
   }
 }
-for(const button of sectionButtons)button.onclick=()=>showSection(button.dataset.section);
+for(const button of sectionButtons)button.onclick=()=>{
+  if(hasEdits()){
+    status.textContent='Save your calendar and window changes before moving to another step.';
+    showSection('recipientForm');el('build').focus();return;
+  }
+  showSection(button.dataset.section);
+};
 el('createAnotherCalendar').onclick=()=>{
   if((hasEdits()||pendingBackgroundFile)&&!confirm('Discard unsaved changes and start another calendar?'))return;
   activeSection='recipientForm';
@@ -98,6 +104,11 @@ function trackWindow(){
 }
 function updateDraftStatus(){
   el('draftStatus').textContent=drafts.size?'Unsaved windows: '+[...drafts.keys()].sort((a,b)=>a-b).join(', ')+'. Select a window and use Save note.':'';
+}
+function updateCalendarEditStatus(){
+  const dirty=Boolean(current&&calendarBaseline&&calendarChanged());
+  el('calendarEditStatus').hidden=!dirty;
+  el('calendarEditStatus').textContent=dirty?'Unsaved calendar changes. Save them before moving to another step.':'';
 }
 el('doorForm').addEventListener('input',event=>{if(windowFields.includes(event.target.id))trackWindow()});
 function hasEdits(){return drafts.size>0||(calendarBaseline&&calendarChanged())}
@@ -145,8 +156,8 @@ function previewArt(){
   const selected=el('calBg').value;
   if(!selected)return;
   const theme=themeImage(selected);
-  const showingCustom=Boolean(pendingBackgroundUrl||(current?.customBackground&&!clearCustomBackgroundOnSave));
-  const imageUrl=pendingBackgroundUrl||(showingCustom&&current?.customBackgroundUrl)||('/hd/'+theme+'.webp');
+  const showingCustom=Boolean(pendingBackgroundUrl||((current?.customBackground||templateSource?.customBackground)&&!clearCustomBackgroundOnSave));
+  const imageUrl=pendingBackgroundUrl||(showingCustom&&(current?.customBackgroundUrl||templateSource?.customBackgroundUrl))||('/hd/'+theme+'.webp');
   street.style.setProperty('--street','url("'+imageUrl+'")');
   street.dataset.theme=showingCustom?'custom':theme;
   el('calendarArt').src=imageUrl;
@@ -253,16 +264,17 @@ function display(c){
   el('clearCustomBackground').hidden=!c?.customBackground;
   el('customBackgroundStatus').textContent=c?.customBackground?'Your uploaded background is being used.':'';
   el('openStudioPreview').hidden=!c;
-  current=c;el('recipientEmail').value=c?.email||'';el('categories').value=formatInterests(c?.interests||[]);
+  current=c;if(c){templateSource=null;templateSourceId=''}el('recipientEmail').value=c?.email||'';el('categories').value=formatInterests(c?.interests||[]);
   backgroundsMenu.value=defaultCalendarScene;
   el('studioSections').hidden=!(c||creatingCalendar);
   showSection(c?activeSection:'recipientForm');
   el('delivery').hidden=!c;el('library').value=c?.id||'';
   el('build').textContent=c?'Save calendar changes':'Create calendar and continue';
-  if(!c){calendarBaseline=JSON.stringify(values(calendarFields));updatePreviewContext();previewArt();return;}
+  if(!c){calendarBaseline=JSON.stringify(values(calendarFields));updatePreviewContext();updateCalendarEditStatus();previewArt();return;}
   el('calBg').value=c.background;
   updatePreviewContext();
   calendarBaseline=JSON.stringify(values(calendarFields));
+  updateCalendarEditStatus();
   el('matchGrid').replaceChildren(...c.doors.map((d,i)=>{
     const tile=document.createElement('button');tile.type='button';tile.className='matchTile';
     const image=new Image();image.loading='lazy';image.alt='';image.src=mediaUrl(d.media,true);
@@ -290,7 +302,7 @@ async function work(action){
 }
 async function open(id){
   if(hasEdits()&&!confirm('Discard your unsaved edits and open another calendar?')){el('library').value=current?.id||'';return}
-  const c=id?await api(id):null;creatingCalendar=!id;drafts.clear();el('editDay').value='1';activeSection='recipientForm';display(c);if(c){el('calendarStart').hidden=true;el('openCalendarPanel').hidden=true;el('templateCalendarPanel').hidden=true}status.textContent='';
+  const c=id?await api(id):null;templateSource=null;templateSourceId='';creatingCalendar=!id;drafts.clear();el('editDay').value='1';activeSection='recipientForm';display(c);if(c){el('calendarStart').hidden=true;el('openCalendarPanel').hidden=true;el('templateCalendarPanel').hidden=true}status.textContent='';
 }
 function showCalendarStart(panel=''){
   el('calendarStart').hidden=Boolean(panel);
@@ -310,11 +322,21 @@ el('templateLibrary').onchange=e=>{el('duplicateTemplate').disabled=!e.target.va
 el('duplicateTemplate').onclick=()=>work(async()=>{
   const sourceId=el('templateLibrary').value;
   if(!sourceId)throw Error('Choose a calendar to use as a template.');
-  const copy=await api(sourceId,post({}),undefined,{clone:'1'});
-  showCalendarStart();
-  el('calendarStart').hidden=true;
-  display(copy);
-  status.textContent='Template copied. Add the new recipient’s email and message, then save the calendar.';
+  const source=await api(sourceId);
+  templateSource=source;templateSourceId=sourceId;
+  creatingCalendar=true;activeSection='recipientForm';drafts.clear();
+  display(null);
+  el('recipientEmail').value='';
+  el('recipientName').value='';
+  el('senderName').value='';
+  el('dedication').value='';
+  el('categories').value=formatInterests(source.interests||[]);
+  el('calBg').value=source.background||defaultCalendarScene;
+  calendarBaseline=JSON.stringify(values(calendarFields));
+  showCalendarStart();el('calendarStart').hidden=true;
+  el('studioSections').hidden=false;showSection('recipientForm');
+  updatePreviewContext();previewArt();
+  status.textContent='Template selected. Add recipient details; the separate copy will be created when you save.';
   el('recipientEmail').focus();
 });
 el('library').onchange=e=>work(async()=>{
@@ -368,7 +390,7 @@ el('recipientForm').onsubmit=e=>{e.preventDefault();work(async()=>{
   const creating=!current;
   const shouldClearCustomBackground=clearCustomBackgroundOnSave&&Boolean(current?.customBackground);
   const data={recipientName:el('recipientName').value,senderName:el('senderName').value,dedication:el('dedication').value,email:el('recipientEmail').value,interests:parseInterests(el('categories').value),background:el('calBg').value,version:current?.version};
-  const saved=await api(current?.id,post(data));
+  const saved=templateSourceId?await api(templateSourceId,post(data),undefined,{clone:'1'}):await api(current?.id,post(data));
   if(creating){showSection('windowSection');requestAnimationFrame(()=>el('editDay').focus())}
   if(shouldClearCustomBackground&&saved.customBackground){
     try{
