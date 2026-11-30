@@ -172,7 +172,7 @@ async function openDay(n){
   const current=++request;day=n;el('uploadFilename').textContent='';el('postNote').hidden=true;
   el('card').hidden=true;el('media').replaceChildren();
   if(objectUrl) URL.revokeObjectURL(objectUrl);
-  el('date').textContent=n+' December';el('popupPosition').textContent='Window '+n+' of 25';el('previousWindow').disabled=n<=1;el('nextWindow').disabled=n>=25;el('photo').hidden=true;el('upload').hidden=role==='admin'||!state.guest;
+  el('date').textContent=n+' December';el('photo').hidden=true;el('upload').hidden=role==='admin'||!state.guest;
   el('upload').querySelector('input').value='';
   if(!el('popup').open)el('popup').showModal();
   el('notice').textContent='Opening your window…';
@@ -219,8 +219,6 @@ async function openDay(n){
 }
 el('popup').addEventListener('close',()=>{request++;el('media').replaceChildren()});
 el('close').onclick=()=>el('popup').close();
-el('previousWindow').onclick=()=>{if(day>1)openDay(day-1)};
-el('nextWindow').onclick=()=>{if(day<25)openDay(day+1)};
 el('share').onclick=async()=>{
   const url=shareOrigin+'/#gift='+state.guest+'&topic='+encodeURIComponent(chosenTopic);
   try{await navigator.clipboard.writeText(url);el('share').textContent='Guest link copied'}catch{prompt('Copy your guest link',url)}
