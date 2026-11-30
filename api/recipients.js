@@ -89,21 +89,44 @@ export default async function handler(req,res){
     if(admin&&c&&!owns(c))return res.status(404).send('Calendar not found.');
     if(req.method==='POST'&&req.query.clone==='1'){
       if(!admin||!c)throw bad('Choose a saved calendar to copy.');
+      const input=req.body||{};
+      const email=String(input.email||'').trim();
+      const emailPattern=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if(!emailPattern.test(email)||email.length>254)throw bad('Enter a valid email.');
+      const interests=(input.interests==null||(Array.isArray(input.interests)&&!input.interests.length))?[]:categories(input.interests);
+      const background=requireChoice(input.background||c.background,backgrounds);
+      const doors=JSON.parse(JSON.stringify(c.doors));
+      const topicsChanged=JSON.stringify(c.interests||[])!==JSON.stringify(interests);
+      if(topicsChanged){
+        const indexes=[];
+        for(let i=0;i<doors.length;i++){
+          const old=doors[i],category=interests.length?interests[i%interests.length]:'Christmas';
+          if(old.custom)continue;
+          if(!interests.length){
+            const scene=backgrounds[i%backgrounds.length];
+            doors[i]={...old,category,background:'',custom:false,media:{id:'scene:'+scene,scene,title:scene,matchType:'festive'}};
+          }else{
+            doors[i]={...old,category,background:'',custom:false};
+            indexes.push(i);
+          }
+        }
+        await populate(doors,indexes);
+      }
       const cloneId=randomBytes(16).toString('hex');
       let backgroundPath='';
-      if(c.backgroundPath){
-        const background=await get(c.backgroundPath,{access:'private',useCache:false});
-        if(background?.statusCode===200){
+      if(c.backgroundPath&&background===c.background){
+        const image=await get(c.backgroundPath,{access:'private',useCache:false});
+        if(image?.statusCode===200){
           backgroundPath='recipient-backgrounds/'+cloneId+'/'+randomBytes(12).toString('hex')+'.jpg';
-          await put(backgroundPath,Buffer.from(await new Response(background.stream).arrayBuffer()),{access:'private',allowOverwrite:true,contentType:'image/jpeg',cacheControlMaxAge:60});
+          await put(backgroundPath,Buffer.from(await new Response(image.stream).arrayBuffer()),{access:'private',allowOverwrite:true,contentType:'image/jpeg',cacheControlMaxAge:60});
         }
       }
-      const clone={...c,id:cloneId,email:'',recipientName:'',senderName:'',dedication:'',backgroundPath,doors:JSON.parse(JSON.stringify(c.doors)),organiser:session.account.email,version:randomBytes(12).toString('hex')};
       for(let day=1;day<=25;day++){
         const photo=await get('recipient-photos/'+id+'/'+day+'.jpg',{access:'private',useCache:false});
         if(photo?.statusCode===200)await put('recipient-photos/'+cloneId+'/'+day+'.jpg',Buffer.from(await new Response(photo.stream).arrayBuffer()),{access:'private',allowOverwrite:true,contentType:'image/jpeg'});
       }
       if((await read(pathFor(id)))?.version!==c.version)throw Object.assign(new Error('The template changed while it was being copied. Please try again.'),{status:409});
+      const clone={...c,id:cloneId,email,recipientName:personalText(input.recipientName,60),senderName:personalText(input.senderName,60),dedication:personalText(input.dedication,400),interests,background,backgroundPath,doors,organiser:session.account.email,version:randomBytes(12).toString('hex')};
       await put(pathFor(cloneId),JSON.stringify(clone),{access:'private',allowOverwrite:false,contentType:'application/json'});
       return res.json(view(clone));
     }
