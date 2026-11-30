@@ -13,7 +13,7 @@
 <button type="button" class="choiceBack">Back to choices</button>
 </section>
 <section id="templateCalendarPanel" class="calendarChoicePanel" hidden>
-<p>Choose a calendar to copy. Its windows and style will be copied; the original will remain unchanged.</p>
+<p>Choose a calendar to use. A separate copy is created only when you save the new recipient details.</p>
 <label>Choose a template<select id="templateLibrary"><option value="">Select a template</option></select></label>
 <button type="button" id="duplicateTemplate" disabled>Create copy</button>
 <button type="button" class="choiceBack">Back to choices</button>
@@ -22,7 +22,7 @@
 <button type="button" data-section="recipientForm" aria-controls="recipientForm"><span class="studioStepNumber">1</span><span>Recipient &amp; style</span></button>
 <button type="button" data-section="windowSection" aria-controls="windowSection"><span class="studioStepNumber">2</span><span>Windows</span></button>
 <button type="button" data-section="shareSection" aria-controls="shareSection"><span class="studioStepNumber">3</span><span>Preview &amp; share</span></button>
-</nav><p id="stepProgress" class="stepProgress" aria-live="polite" hidden></p><p id="studioStatus" role="status"></p>
+</nav><p id="stepProgress" class="stepProgress" aria-live="polite" hidden></p><p id="studioStatus" role="status"></p><p id="calendarEditStatus" role="status" aria-live="polite" hidden></p>
 <form id="recipientForm"><fieldset><legend>Calendar details</legend>
 <label>Recipient email<input type="email" id="recipientEmail" required autocomplete="off"></label>
 <label>To<input id="recipientName" maxlength="60"></label><label>Personal Message<textarea id="dedication" maxlength="400" rows="3" placeholder="I chose these little surprises because…"></textarea></label><label>From<input id="senderName" maxlength="60"></label>
