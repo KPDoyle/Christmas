@@ -120,3 +120,15 @@ header:has(#adminHome:not([hidden])) nav{margin-left:auto}
 #studioPreviewHeading[hidden]{display:none}
 #studioPreviewHeading h2{margin:0;color:inherit;font:normal clamp(26px,3vw,36px) Georgia,serif}
 #openStudioPreview{color:inherit;text-underline-offset:4px;padding:10px 0}
+
+#calendarStart{margin:16px 0 20px}
+#calendarStart h3{margin:0 0 10px;color:#ffe2ac}
+.calendarStartChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.calendarStartChoices button{display:grid;align-content:start;gap:6px;text-align:left;min-height:100px;padding:14px;background:#f2d59b;color:#183047;border:1px solid #d7bd88;border-radius:8px}
+.calendarStartChoices button strong{font-size:15px}
+.calendarStartChoices button small{font-size:13px;line-height:1.35}
+.calendarChoicePanel{padding:14px;border:1px solid #708294;border-radius:8px;margin:12px 0}
+.calendarChoicePanel p{margin-top:0}
+.calendarChoicePanel label{display:grid;gap:6px;margin-bottom:10px}
+.calendarChoicePanel .choiceBack{margin-left:8px}
+@media(max-width:640px){.calendarStartChoices{grid-template-columns:1fr}.calendarStartChoices button{min-height:72px}}
