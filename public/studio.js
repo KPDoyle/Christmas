@@ -269,7 +269,7 @@ function display(c){
   el('studioSections').hidden=!(c||creatingCalendar);
   showSection(c?activeSection:'recipientForm');
   el('delivery').hidden=!c;el('library').value=c?.id||'';
-  el('build').textContent=c?'Save calendar changes':'Create calendar and continue';
+  el('build').textContent=c?'Save calendar changes':(templateSourceId?'Save details and continue to windows':'Save details and continue to windows');
   if(!c){calendarBaseline=JSON.stringify(values(calendarFields));updatePreviewContext();updateCalendarEditStatus();previewArt();return;}
   el('calBg').value=c.background;
   updatePreviewContext();
@@ -313,6 +313,7 @@ function showCalendarStart(panel=''){
   el('deleteCalendar').hidden=true;
   el('studioSections').hidden=true;
   el('stepProgress').hidden=true;
+  el('templateDraftNotice').hidden=true;
 }
 el('startNewCalendar').onclick=()=>{showCalendarStart();work(async()=>{await open('');el('calendarStart').hidden=true})};
 el('startOpenCalendar').onclick=()=>showCalendarStart('open');
@@ -336,9 +337,25 @@ el('duplicateTemplate').onclick=()=>work(async()=>{
   showCalendarStart();el('calendarStart').hidden=true;
   el('studioSections').hidden=false;showSection('recipientForm');
   updatePreviewContext();previewArt();
-  status.textContent='Template selected. Add recipient details; the separate copy will be created when you save.';
+  const templateName=el('templateLibrary').selectedOptions[0]?.textContent||'the selected calendar';
+  el('templateDraftMessage').textContent='You’re creating a new calendar from “'+templateName+'”. Your changes will be saved as a separate calendar; the original stays unchanged.';
+  el('templateDraftNotice').hidden=false;
+  el('build').textContent='Save details and continue to windows';
+  status.textContent='Add the recipient details, then save to create your new calendar.';
   el('recipientEmail').focus();
 });
+el('changeTemplate').onclick=()=>{
+  if(hasEdits()&&!confirm('Discard the recipient details entered for this template and choose another?'))return;
+  templateSource=null;templateSourceId='';
+  showCalendarStart('template');
+  el('templateLibrary').focus();
+};
+el('cancelTemplate').onclick=()=>{
+  if(hasEdits()&&!confirm('Discard the recipient details entered for this template and return to the start?'))return;
+  templateSource=null;templateSourceId='';
+  showCalendarStart();
+  requestAnimationFrame(()=>el('calendarStartTitle').focus());
+};
 el('library').onchange=e=>work(async()=>{
   try{await open(e.target.value)}catch(error){el('library').value=current?.id||'';throw error}
 });
