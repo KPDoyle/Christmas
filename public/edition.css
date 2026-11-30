@@ -139,3 +139,8 @@ header:has(#adminHome:not([hidden])) nav{margin-left:auto}
 
 #calendarEditStatus{margin:8px 0;padding:8px 12px;border-left:3px solid #e6bd6e;background:rgba(242,213,155,.1);color:#ffe2ac;font-weight:600}
 #calendarEditStatus[hidden]{display:none}
+
+.templateDraftNotice,.windowHelp,.shareHelp{margin:.75rem 0 1rem;padding:.8rem 1rem;border:1px solid #8da0ad;border-radius:8px;background:#ffffff12;color:inherit;line-height:1.5}
+.templateDraftNotice p{margin:0 0 .65rem}
+.templateDraftNotice button{min-height:42px}
+.shareHelp{max-width:64ch}
