@@ -250,7 +250,33 @@ function door(){
   previewArt();
 }
 const doorPhotos=new Map();
+const checkedGridPhotos=new Set();
+let gridRevision=0;
+async function loadGridPhotos(){
+  if(!current||!el('matches').open)return;
+  const revision=++gridRevision;
+  const id=current.id;
+  const days=current.doors.map((door,index)=>index+1).filter(day=>
+    !current.doors[day-1].preferAnimation&&!doorPhotos.has(day)&&!checkedGridPhotos.has(day));
+  async function worker(){
+    while(days.length&&revision===gridRevision&&el('matches').open){
+      const day=days.shift();
+      try{
+        const response=await fetch('/api/recipients?id='+encodeURIComponent(id)+'&day='+day,{headers,cache:'no-store'});
+        if(revision!==gridRevision)return;
+        if(response.status===404){checkedGridPhotos.add(day);continue}
+        if(!response.ok)continue;
+        const blob=await response.blob();
+        if(revision===gridRevision&&!doorPhotos.has(day))updatePhotoTile(day,URL.createObjectURL(blob));
+      }catch{ /* Keep the calendar artwork visible and retry on reopening. */ }
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(4,days.length)},worker));
+}
+el('matches').addEventListener('toggle',loadGridPhotos);
 function updatePhotoTile(day,src){
+  const previous=doorPhotos.get(day);
+  if(previous!==src&&previous?.startsWith('blob:'))URL.revokeObjectURL(previous);
   doorPhotos.set(day,src);
   for(const tile of [el('door-'+day),el('matchGrid').children[day-1]]){
     if(!tile)continue;
@@ -259,10 +285,13 @@ function updatePhotoTile(day,src){
   }
 }
 function display(c){
+  gridRevision++;
   creatingCalendar=!c;
   clearCustomBackgroundOnSave=false;
   if(studioCalendarId!==(c?.id||'')){
-    photoRequest++;showPhoto(null);doorPhotos.clear();
+    photoRequest++;showPhoto(null);
+    for(const url of doorPhotos.values())if(url.startsWith('blob:'))URL.revokeObjectURL(url);
+    doorPhotos.clear();checkedGridPhotos.clear();
     document.querySelectorAll('.street .door').forEach(tile=>tile.style.removeProperty('--uploaded-photo'));
   }
   const backgroundsMenu=el('calBg');
@@ -291,7 +320,7 @@ function display(c){
   updateCalendarEditStatus();
   el('matchGrid').replaceChildren(...c.doors.map((d,i)=>{
     const tile=document.createElement('button');tile.type='button';tile.className='matchTile';
-    const image=new Image();image.loading='lazy';image.alt='';image.src=mediaUrl(d.media,true);
+    const image=new Image();image.loading='lazy';image.alt='';image.src=mediaUrl(d.media);
     const name=document.createElement('span');name.textContent=(i+1)+' Dec · '+d.category;
     tile.append(image,name);
     if(d.media.matchType){const label=document.createElement('small');label.textContent=({full:'Full interest match',related:'Related interest',festive:'Christmas artwork'})[d.media.matchType];tile.append(label)}
@@ -300,6 +329,7 @@ function display(c){
     return tile;
   }));
   for(const [day,src] of doorPhotos)updatePhotoTile(day,src);
+  loadGridPhotos();
   const url=shareOrigin+'/#calendar='+c.invite;
   el('inviteUrl').value=url;el('previewInvite').href='/#calendar='+c.test+'&preview=1';el('sharePreviewFrame').src=el('previewInvite').href;
   el('openStudioPreview').href=el('previewInvite').href;
