@@ -229,6 +229,7 @@ const input=el('upload').querySelector('input');
 input.onchange=async()=>{
   const file=input.files[0],selected=day;
   el('uploadFilename').textContent=file?.name||'';
+  el('notice').textContent='';
   if(!file)return;
   input.disabled=true;el('notice').textContent='Saving photo…';
   let src=URL.createObjectURL(file);
@@ -240,7 +241,7 @@ input.onchange=async()=>{
     const photo=c.toDataURL('image/jpeg',.83).split(',')[1];
     const r=await fetch('/api/calendar?day='+selected,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({photo})});
     if(!r.ok)throw Error();
-    await refresh();if(el('popup').open && selected===day)await openDay(selected);
+    await refresh();el('notice').textContent='';if(el('popup').open && selected===day)await openDay(selected);
   }catch{el('notice').textContent='Could not save this picture. Try a JPEG or PNG and check your connection.'}
   finally{URL.revokeObjectURL(src);input.disabled=false}
 };
