@@ -7,6 +7,8 @@ import {backgrounds,calendarBackgrounds,backgroundGroups,rotationFor} from '../l
 import {accountSession} from '../lib/owner/session.js';
 const prefix='recipient-calendars/';
 const pathFor=id=>prefix+id+'.json';
+const photoTypes={jpeg:{ext:'jpg',mime:'image/jpeg'},gif:{ext:'gif',mime:'image/gif'},webp:{ext:'webp',mime:'image/webp'}};
+const photoPath=(id,day,type)=>'recipient-photos/'+id+'/'+day+'.'+type.ext;
 const signature=(id,role)=>createHmac('sha256',process.env.CALENDAR_KEY).update(role+'/'+id).digest('base64url');
 function backgroundUrl(c){
   return c.backgroundPath?'/api/recipients?background='+encodeURIComponent(c.id+'.'+signature(c.id,'background'))+'&v='+encodeURIComponent(c.version||''):'';
@@ -122,8 +124,7 @@ export default async function handler(req,res){
         }
       }
       for(let day=1;day<=25;day++){
-        const photo=await get('recipient-photos/'+id+'/'+day+'.jpg',{access:'private',useCache:false});
-        if(photo?.statusCode===200)await put('recipient-photos/'+cloneId+'/'+day+'.jpg',Buffer.from(await new Response(photo.stream).arrayBuffer()),{access:'private',allowOverwrite:true,contentType:'image/jpeg'});
+        for(const type of Object.values(photoTypes)){const photo=await get(photoPath(id,day,type),{access:'private',useCache:false});if(photo?.statusCode===200)await put(photoPath(cloneId,day,type),Buffer.from(await new Response(photo.stream).arrayBuffer()),{access:'private',allowOverwrite:true,contentType:type.mime});}
       }
       if((await read(pathFor(id)))?.version!==c.version)throw Object.assign(new Error('The template changed while it was being copied. Please try again.'),{status:409});
       const clone={...c,id:cloneId,email,recipientName:personalText(input.recipientName,60),senderName:personalText(input.senderName,60),dedication:personalText(input.dedication,400),interests,background,backgroundPath,doors,organiser:session.account.email,version:randomBytes(12).toString('hex')};
@@ -150,9 +151,8 @@ export default async function handler(req,res){
         const door=c.doors[day-1];
         if(req.query.card==='1')return res.json({topic:door.category,note:door.note||'',media:door.media,background:door.background||c.background});
         if(door.preferAnimation)return res.status(404).end();
-        const photo=await get('recipient-photos/'+id+'/'+day+'.jpg',{access:'private',useCache:false});
-        if(photo?.statusCode!==200)return res.status(404).end();
-        res.setHeader('Content-Type','image/jpeg');return res.send(Buffer.from(await new Response(photo.stream).arrayBuffer()));
+        for(const type of Object.values(photoTypes)){const photo=await get(photoPath(id,day,type),{access:'private',useCache:false});if(photo?.statusCode===200){res.setHeader('Content-Type',type.mime);return res.send(Buffer.from(await new Response(photo.stream).arrayBuffer()));}}
+        return res.status(404).end();
       }
       return res.json(admin?view(c):{unlocked,preview:test,recipientName:c.recipientName||'',senderName:c.senderName||'',dedication:c.dedication||'',background:c.background,backgrounds:rotationFor(c.background),customBackground:Boolean(c.backgroundPath),customBackgroundUrl:backgroundUrl(c)});
     }
@@ -160,8 +160,12 @@ export default async function handler(req,res){
     if(req.method==='POST'&&day&&c&&typeof req.body?.photo==='string'){
       if(req.body.version && req.body.version!==c.version)return res.status(409).send('Calendar changed. Reopen it before saving.');
       const bytes=Buffer.from(String(req.body?.photo||''),'base64');
-      if(bytes.length>2500000||bytes[0]!==255||bytes[1]!==216)throw bad('Choose a JPEG photo.');
-      await put('recipient-photos/'+id+'/'+day+'.jpg',bytes,{access:'private',allowOverwrite:true,contentType:'image/jpeg'});
+      const mime=String(req.body?.photoType||'image/jpeg');
+      const type=Object.values(photoTypes).find(item=>item.mime===mime);
+      const valid=type?.ext==='jpg'?bytes[0]===255&&bytes[1]===216:type?.ext==='gif'?bytes.subarray(0,6).toString()==='GIF87a'||bytes.subarray(0,6).toString()==='GIF89a':type?.ext==='webp'?bytes.subarray(0,4).toString()==='RIFF'&&bytes.subarray(8,12).toString()==='WEBP':false;
+      if(!type||!valid||bytes.length>8000000)throw bad('Choose a JPEG, GIF or WebP image under 8 MB.');
+      const oldPhotos=await list({prefix:'recipient-photos/'+id+'/'+day+'.',limit:10});if(oldPhotos.blobs.length)await del(oldPhotos.blobs.map(photo=>photo.url));
+      await put(photoPath(id,day,type),bytes,{access:'private',allowOverwrite:true,contentType:type.mime});
       if(c.doors[day-1].preferAnimation){
         const latest=await read(pathFor(id));
         if(latest?.version!==c.version)return res.status(409).send('Calendar changed. Reopen it before saving.');
