@@ -368,8 +368,8 @@ el('deleteCalendar').onclick=()=>{
   work(async()=>{
     await api(selected.id,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:selected.version})});
     Array.from(el('library').options).find(option=>option.value===selected.id)?.remove();
-    creatingCalendar=false;display(null);el('recipientEmail').focus();
-    status.textContent='Calendar deleted for '+selected.email+'.';
+    creatingCalendar=false;display(null);status.textContent='';showCalendarStart();
+    requestAnimationFrame(()=>el('calendarStartTitle').focus());
   });
 };
 async function uploadCustomBackground(file){
