@@ -144,3 +144,9 @@ header:has(#adminHome:not([hidden])) nav{margin-left:auto}
 .templateDraftNotice p{margin:0 0 .65rem}
 .templateDraftNotice button{min-height:42px}
 .shareHelp{max-width:64ch}
+
+.sharePreview{margin:1rem 0 1.25rem;padding:12px;border:1px solid #8da0ad;border-radius:10px;background:#0b1f331c}
+.sharePreviewHeader{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:0 0 .65rem;color:#fff2d8}
+.sharePreviewHeader a{font-size:.92rem}
+#sharePreviewFrame{display:block;width:100%;height:min(78vh,820px);min-height:560px;border:1px solid #b89e6b;border-radius:8px;background:#0c203b}
+@media(max-width:680px){#sharePreviewFrame{height:72vh;min-height:520px}}
