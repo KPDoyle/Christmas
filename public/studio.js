@@ -69,6 +69,8 @@ for(const button of sectionButtons)button.onclick=()=>{
 el('createAnotherCalendar').onclick=()=>{
   if((hasEdits()||pendingBackgroundFile)&&!confirm('Discard unsaved changes and start another calendar?'))return;
   activeSection='recipientForm';
+  status.textContent='';
+  el('draftStatus').textContent='';
   if(hasEdits())display(current);
   drafts.clear();
   if(pendingBackgroundUrl){URL.revokeObjectURL(pendingBackgroundUrl);pendingBackgroundUrl='';}
@@ -362,7 +364,7 @@ el('library').onchange=e=>work(async()=>{
 el('deleteCalendar').onclick=()=>{
   const selected=current;
   if(!selected||busy)return;
-  if(!confirm('Delete the calendar for '+selected.email+' ('+selected.id.slice(-6)+') and its uploaded photos? Both shared links will stop working.'))return;
+  if(!confirm('Delete the calendar for '+selected.email+' and its uploaded photos? Both shared links will stop working.'))return;
   work(async()=>{
     await api(selected.id,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:selected.version})});
     Array.from(el('library').options).find(option=>option.value===selected.id)?.remove();
@@ -472,7 +474,7 @@ function browseAnimations(){
         el('candidatePreview').src=mediaUrl(option.media);
         el('candidatePreview').hidden=false;
         el('saveAnimation').disabled=false;
-        el('animationFeedback').textContent='Previewing animation '+(index+1)+' of '+options.length;
+        el('animationFeedback').textContent='Previewing selected animation.';
         label.scrollIntoView({block:'nearest',inline:'nearest'});
       };
       label.append(radio,img);return label;
