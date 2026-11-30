@@ -251,6 +251,7 @@ function showAdminHome(){
   if(!adminHash.startsWith('#admin='))return;
   const home=el('adminHome');
   home.hidden=false;
+  if(recipient && params.get('preview')==='1')home.innerHTML='<span aria-hidden="true">←</span> Back to editor';
   home.onclick=()=>{location.hash=adminHash;location.reload()};
 }
 showAdminHome();
