@@ -1,6 +1,23 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0c203b"><meta name="description" content="Give someone a personal Christmas advent calendar with 25 surprises, handwritten-style notes and illustrated winter scenes."><meta name="referrer" content="no-referrer"><link rel="icon" type="image/webp" href="/calendar-post.webp"><title>Calendar Post · Christmas Calendar</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/edition.css"><body><header><button id="adminHome" type="button" hidden><span aria-hidden="true">⌂</span> Home</button><strong style="min-width:0"><img id="platformBrand" src="/calendar-post-advent.webp" alt="Calendar Post" style="display:block;width:clamp(105px,32vw,235px);max-width:100%;height:auto;border-radius:4px"></strong><nav><button type="button" hidden id="studioLogout">Log out</button></nav></header><main><section class="calendar"><div class="mast"><span aria-hidden="true">✦</span><h1>Christmas Calendar</h1><p hidden></p></div><div id="samplePicker" hidden><a class="createGift" href="/owner.html#signup">Create your own calendar</a> <a class="signInLink" href="/owner.html">Sign in</a></div><section id="letter" class="giftLetter" hidden><p id="toLine"></p><p id="giftMessage"></p><p id="fromLine"></p></section><section id="studio" hidden>
 <div class="studioHeading"><h2>Recipient calendars</h2><div id="accountSettings"></div></div>
-<label>Open a saved calendar or create a new calendar <select id="library"><option value="">Create a calendar</option></select></label>
+<section id="calendarStart" aria-labelledby="calendarStartTitle">
+<h3 id="calendarStartTitle">What would you like to do?</h3>
+<div class="calendarStartChoices">
+<button type="button" id="startNewCalendar"><strong>Create a new calendar</strong><small>Start with a fresh set of windows.</small></button>
+<button type="button" id="startFromTemplate"><strong>Use a calendar as a template</strong><small>Copy its windows and style, then personalise it.</small></button>
+<button type="button" id="startOpenCalendar"><strong>Open an existing calendar</strong><small>Continue editing a calendar you have already created.</small></button>
+</div>
+</section>
+<section id="openCalendarPanel" class="calendarChoicePanel" hidden>
+<label>Choose a calendar to open<select id="library"><option value="">Select a calendar</option></select></label>
+<button type="button" class="choiceBack">Back to choices</button>
+</section>
+<section id="templateCalendarPanel" class="calendarChoicePanel" hidden>
+<p>Choose a calendar to copy. Its windows and style will be copied; the original will remain unchanged.</p>
+<label>Choose a template<select id="templateLibrary"><option value="">Select a template</option></select></label>
+<button type="button" id="duplicateTemplate" disabled>Create copy</button>
+<button type="button" class="choiceBack">Back to choices</button>
+</section>
 <nav id="studioSections" aria-label="Calendar creation progress" hidden>
 <button type="button" data-section="recipientForm" aria-controls="recipientForm"><span class="studioStepNumber">1</span><span>Recipient &amp; style</span></button>
 <button type="button" data-section="windowSection" aria-controls="windowSection"><span class="studioStepNumber">2</span><span>Windows</span></button>
