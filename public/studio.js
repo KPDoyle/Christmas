@@ -60,6 +60,19 @@ function showSection(id){
   }
 }
 for(const button of sectionButtons)button.onclick=()=>showSection(button.dataset.section);
+el('createAnotherCalendar').onclick=()=>{
+  if((hasEdits()||pendingBackgroundFile)&&!confirm('Discard unsaved changes and start another calendar?'))return;
+  activeSection='recipientForm';
+  if(hasEdits())display(current);
+  drafts.clear();
+  if(pendingBackgroundUrl){URL.revokeObjectURL(pendingBackgroundUrl);pendingBackgroundUrl='';}
+  pendingBackgroundFile=null;
+  activeSection='recipientForm';
+  showCalendarStart();
+  el('delivery').hidden=true;
+  el('deleteCalendar').hidden=true;
+  requestAnimationFrame(()=>el('calendarStartTitle').focus());
+};
 el('continueToShare').onclick=()=>{
   if(drafts.size){
     status.textContent='Save your changed window notes before continuing to preview and share.';
@@ -283,6 +296,11 @@ function showCalendarStart(panel=''){
   el('calendarStart').hidden=Boolean(panel);
   el('openCalendarPanel').hidden=panel!=='open';
   el('templateCalendarPanel').hidden=panel!=='template';
+  el('recipientForm').hidden=true;
+  el('delivery').hidden=true;
+  el('deleteCalendar').hidden=true;
+  el('studioSections').hidden=true;
+  el('stepProgress').hidden=true;
 }
 el('startNewCalendar').onclick=()=>{showCalendarStart();work(async()=>{await open('');el('calendarStart').hidden=true})};
 el('startOpenCalendar').onclick=()=>showCalendarStart('open');
@@ -463,6 +481,6 @@ api().then(async data=>{
   for(let i=1;i<=25;i++)el('editDay').add(new Option(i+' December',String(i)));
   for(const c of data.calendars){const label=(c.email||'Untitled calendar')+' · '+c.id.slice(-6);el('library').add(new Option(label,c.id));el('templateLibrary').add(new Option(label,c.id));}
   const edit=params.get('edit');
-  if(edit && data.calendars.some(c=>c.id===edit))await open(edit);else display(null);
+  if(edit && data.calendars.some(c=>c.id===edit))await open(edit);else{display(null);showCalendarStart();}
 }).catch(e=>{studio.hidden=false;status.textContent=e.message});
 })();
