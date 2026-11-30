@@ -66,6 +66,17 @@ for(const button of sectionButtons)button.onclick=()=>{
   }
   showSection(button.dataset.section);
 };
+el('backToCalendarOptions').onclick=()=>{
+  const pending=hasEdits()||pendingBackgroundFile;
+  if(pending&&!confirm('Discard unsaved changes and return to calendar options?'))return;
+  if(pending&&current)display(current);
+  drafts.clear();
+  pendingBackgroundFile=null;
+  if(pendingBackgroundUrl){URL.revokeObjectURL(pendingBackgroundUrl);pendingBackgroundUrl='';}
+  status.textContent='';
+  showCalendarStart();
+  requestAnimationFrame(()=>el('calendarStartTitle').focus());
+};
 el('createAnotherCalendar').onclick=()=>{
   if((hasEdits()||pendingBackgroundFile)&&!confirm('Discard unsaved changes and start another calendar?'))return;
   activeSection='recipientForm';
