@@ -136,3 +136,6 @@ header:has(#adminHome:not([hidden])) nav{margin-left:auto}
 .anotherCalendar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid #708294}
 .anotherCalendar button{min-height:44px;padding:9px 14px;border-radius:6px;background:#f2d59b;color:#183047;font-weight:600}
 .anotherCalendar small{color:#d9e3ed;line-height:1.4}
+
+#calendarEditStatus{margin:8px 0;padding:8px 12px;border-left:3px solid #e6bd6e;background:rgba(242,213,155,.1);color:#ffe2ac;font-weight:600}
+#calendarEditStatus[hidden]{display:none}
