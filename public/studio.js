@@ -501,14 +501,22 @@ el('saveAnimation').onclick=()=>{if(selectedOption)saveWindow(selectedOption)};
 el('copyInvite').onclick=async()=>{try{await navigator.clipboard.writeText(el('inviteUrl').value);status.textContent='Invitation copied.'}catch{el('inviteUrl').select();status.textContent='Copy the selected invitation.'}};
 el('recipientPhoto').onchange=e=>{const file=e.target.files[0];if(!file)return;clearChoices();++photoRequest;showPhoto(file);el('recipientFilename').textContent='Uploading '+file.name+'…';work(async()=>{
   const src=URL.createObjectURL(file);
-  try{const img=new Image();img.src=src;await img.decode();const scale=Math.min(1,1600/Math.max(img.width,img.height));
-    const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(img.width*scale));cv.height=Math.max(1,Math.round(img.height*scale));
-    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-    const result=await api(current.id,post({photo:cv.toDataURL('image/jpeg',.83).split(',')[1],version:current.version}),activeDay);
+  try{
+    const animated=['image/gif','image/webp'].includes(file.type);
+    let uploadData,previewImage,img;
+    if(animated){
+      const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file)});
+      uploadData=String(dataUrl).split(',')[1];img=new Image();previewImage=img;img.src=src;await img.decode();
+    }else{
+      const img=new Image();img.src=src;await img.decode();const scale=Math.min(1,1600/Math.max(img.width,img.height));
+      const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(img.width*scale));cv.height=Math.max(1,Math.round(img.height*scale));cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+      uploadData=cv.toDataURL('image/jpeg',.83).split(',')[1];previewImage=cv;
+    }
+    const result=await api(current.id,post({photo:uploadData,photoType:animated?file.type:'image/jpeg',version:current.version}),activeDay);
     if(result.version)current.version=result.version;
     current.doors[activeDay-1].preferAnimation=false;
-    const thumb=document.createElement('canvas');thumb.width=160;thumb.height=Math.max(1,Math.round(160*cv.height/cv.width));if(thumb.height>160){thumb.width=Math.max(1,Math.round(160*cv.width/cv.height));thumb.height=160}
-    thumb.getContext('2d').drawImage(cv,0,0,thumb.width,thumb.height);
+    const thumb=document.createElement('canvas');thumb.width=160;thumb.height=Math.max(1,Math.round(160*previewImage.height/previewImage.width));if(thumb.height>160){thumb.width=Math.max(1,Math.round(160*previewImage.width/previewImage.height));thumb.height=160}
+    thumb.getContext('2d').drawImage(previewImage,0,0,thumb.width,thumb.height);
     updatePhotoTile(activeDay,thumb.toDataURL('image/jpeg',.8));
     el('recipientFilename').textContent='Saved: '+file.name;status.textContent='';
   }catch(error){await loadPhoto(current.id,activeDay);el('recipientFilename').textContent='Upload failed. Choose the photo again to retry.';throw error}finally{URL.revokeObjectURL(src);el('recipientPhoto').value=''}
