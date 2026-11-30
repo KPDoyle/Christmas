@@ -152,6 +152,6 @@ header:has(#adminHome:not([hidden])) nav{margin-left:auto}
 @media(max-width:680px){#sharePreviewFrame{height:72vh;min-height:520px}}
 
 /* Keep the full live canvas out of the admin workflow; the share step has its own inline preview. */
-body:has(#adminHome:not([hidden])) #studioPreviewHeading,
-body:has(#adminHome:not([hidden])) #studioPreviewLetter,
-body:has(#adminHome:not([hidden])) .street-scroll{display:none!important}
+body:has(#studio:not([hidden])) #studioPreviewHeading,
+body:has(#studio:not([hidden])) #studioPreviewLetter,
+body:has(#studio:not([hidden])) .street-scroll{display:none!important}
