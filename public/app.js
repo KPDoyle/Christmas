@@ -11,6 +11,7 @@ const sampleSets={travel:[['Alpine chalets','For all the mountain trips we still
 const sampleTheme=Object.hasOwn(sampleSets,params.get('sample'))?params.get('sample'):'travel';
 const samples=sampleSets[sampleTheme];
 const sampleScenes=[
+  "Victorian Christmas street",
   "Dickensian London",
   "Victorian Christmas market",
   "Snowy coaching inn",
@@ -88,7 +89,7 @@ function placeWindows(){
   }
 }
 window.addEventListener('resize',placeWindows,{passive:true});
-const defaultCalendarScene='Cotswold Christmas';
+const defaultCalendarScene='Victorian Christmas street';
 street.style.setProperty('--street','url(/hd/'+themeImage(defaultCalendarScene)+'.webp)');
 function themeImage(name){
   return ({'Dickensian London':'carol','Victorian Christmas market':'market','Snowy coaching inn':'inn'})[name] || (name?'scenes/'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-'):'carol');
