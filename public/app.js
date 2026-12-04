@@ -203,11 +203,12 @@ async function openDay(n){
     const r=await fetch(doorEndpoint+'?'+photoQuery,{headers,cache:'no-store'});
     if(current!==request)return;
     if(!r.ok && card.media){
+      const thisRequest=request;
       const animation=new Image();
       animation.alt=card.media.title||card.topic;
-      animation.onerror=()=>animation.replaceWith('This animation is temporarily unavailable.');
+      animation.onerror=()=>{if(current===thisRequest)animation.replaceWith('This animation is temporarily unavailable.')};
+      animation.onload=()=>{if(current===thisRequest)el('media').replaceChildren(animation)};
       animation.src=mediaUrl(card.media);
-      el('media').replaceChildren(animation);
     }
     el('card').hidden=false;
     el('notice').textContent='';
