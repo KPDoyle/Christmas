@@ -1,5 +1,78 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif&display=swap");
 
+/* Enhanced festive winter night background */
+body{
+  background:
+    radial-gradient(ellipse at top,#193955 0,#102942 36rem,#0b1d36 72rem);
+  background-color:#0b1d36;
+  min-height:100vh;
+  color:#fff5df;
+  position:relative;
+}
+
+body::before{
+  content:'';
+  position:fixed;
+  inset:0;
+  z-index:-2;
+  background:
+    radial-gradient(2px 2px at 20% 30%, #fff, transparent),
+    radial-gradient(2px 2px at 60% 70%, #ffd, transparent),
+    radial-gradient(1px 1px at 50% 50%, #fff, transparent),
+    radial-gradient(1px 1px at 80% 10%, #ffd, transparent),
+    radial-gradient(2px 2px at 90% 60%, #fff, transparent),
+    radial-gradient(1px 1px at 15% 80%, #ffd, transparent),
+    radial-gradient(2px 2px at 40% 20%, #fff, transparent),
+    radial-gradient(1px 1px at 70% 90%, #ffd, transparent),
+    radial-gradient(1px 1px at 25% 60%, #fff, transparent),
+    radial-gradient(2px 2px at 85% 40%, #ffd, transparent);
+  background-size:200% 200%;
+  background-position:0% 0%;
+  animation:twinkling 60s ease-in-out infinite;
+  opacity:.4;
+  pointer-events:none;
+}
+
+body::after{
+  content:'';
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  background-image:
+    radial-gradient(circle at 15% 25%, rgba(255,255,255,0.8) 1.2px, transparent 1.2px),
+    radial-gradient(circle at 85% 15%, rgba(255,255,255,0.6) 1px, transparent 1px),
+    radial-gradient(circle at 45% 65%, rgba(255,255,255,0.7) 1.3px, transparent 1.3px),
+    radial-gradient(circle at 75% 85%, rgba(255,255,255,0.65) 1.1px, transparent 1.1px),
+    radial-gradient(circle at 25% 75%, rgba(255,255,255,0.75) 1px, transparent 1px),
+    radial-gradient(circle at 95% 55%, rgba(255,255,255,0.7) 1.2px, transparent 1.2px),
+    radial-gradient(circle at 10% 90%, rgba(255,255,255,0.6) 1px, transparent 1px),
+    radial-gradient(circle at 55% 35%, rgba(255,255,255,0.8) 1.4px, transparent 1.4px);
+  background-size:800px 1200px, 950px 1100px, 700px 1300px, 850px 900px, 900px 1000px, 750px 1150px, 820px 1250px, 880px 1050px;
+  background-position:0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0;
+  animation:gentleSnowfall 45s linear infinite, gentleSnowfall2 55s linear infinite;
+  opacity:.5;
+  pointer-events:none;
+}
+
+@keyframes twinkling{
+  0%, 100%{background-position:0% 0%}
+  25%{background-position:50% 50%}
+  50%{background-position:100% 100%}
+  75%{background-position:50% 50%}
+}
+
+@keyframes gentleSnowfall{
+  to{transform:translateY(100vh)}
+}
+
+@keyframes gentleSnowfall2{
+  to{background-position:100px 100vh, -50px 100vh, 150px 100vh, 75px 100vh, -100px 100vh, 50px 100vh, -75px 100vh, 125px 100vh}
+}
+
+@media(prefers-reduced-motion:reduce){
+  body::before,body::after{animation:none!important}
+}
+
 header:has(#adminHome:not([hidden])){justify-content:flex-start}
 header:has(#adminHome:not([hidden])) nav{margin-left:auto}
 #studio{
