@@ -39,8 +39,8 @@ body::after{
   inset:0;
   z-index:-3;
   background:
-    radial-gradient(ellipse 180px 180px at 50% 25%, rgba(255,230,160,0.15) 0%, transparent 70%),
-    radial-gradient(circle 90px at 50% 25%, #f8d390 0%, #d4a855 50%, transparent 50%);
+    radial-gradient(ellipse 180px 180px at 85% 8%, rgba(255,230,160,0.15) 0%, transparent 70%),
+    radial-gradient(circle 90px at 85% 8%, #f8d390 0%, #d4a855 50%, transparent 50%);
   pointer-events:none;
 }
 
