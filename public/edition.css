@@ -37,6 +37,46 @@ body::after{
   content:'';
   position:fixed;
   inset:0;
+  z-index:-3;
+  background:
+    radial-gradient(ellipse 180px 180px at 50% 25%, rgba(255,230,160,0.15) 0%, transparent 70%),
+    radial-gradient(circle 90px at 50% 25%, #f8d390 0%, #d4a855 50%, transparent 50%);
+  pointer-events:none;
+}
+
+main::before{
+  content:'';
+  position:fixed;
+  left:50%;
+  bottom:0;
+  transform:translateX(-50%);
+  width:100%;
+  max-width:1200px;
+  height:40vh;
+  min-height:280px;
+  z-index:-2;
+  background:
+    linear-gradient(to bottom, transparent 0%, rgba(11,29,54,0.3) 100%),
+    conic-gradient(from 0deg at 15% 100%, transparent 48%, #0d2538 50%, transparent 52%),
+    conic-gradient(from 0deg at 25% 100%, transparent 48%, #102942 50%, transparent 52%),
+    conic-gradient(from 0deg at 35% 100%, transparent 47%, #0a1f35 50%, transparent 53%),
+    conic-gradient(from 0deg at 45% 100%, transparent 48%, #0d2742 50%, transparent 52%),
+    conic-gradient(from 0deg at 55% 100%, transparent 47%, #0b2338 50%, transparent 53%),
+    conic-gradient(from 0deg at 65% 100%, transparent 48%, #0e2a40 50%, transparent 52%),
+    conic-gradient(from 0deg at 75% 100%, transparent 47%, #0a2035 50%, transparent 53%),
+    conic-gradient(from 0deg at 85% 100%, transparent 48%, #0c2540 50%, transparent 52%),
+    radial-gradient(ellipse 8px 12px at 18% 65%, #d9a855 40%, transparent 41%),
+    radial-gradient(ellipse 7px 11px at 32% 70%, #d4a450 40%, transparent 41%),
+    radial-gradient(ellipse 6px 10px at 48% 75%, #cea048 40%, transparent 41%),
+    radial-gradient(ellipse 7px 12px at 63% 68%, #d6a652 40%, transparent 41%),
+    radial-gradient(ellipse 8px 11px at 78% 72%, #dba958 40%, transparent 41%);
+  pointer-events:none;
+}
+
+main::after{
+  content:'';
+  position:fixed;
+  inset:0;
   z-index:-1;
   background-image:
     radial-gradient(circle at 15% 25%, rgba(255,255,255,0.8) 1.2px, transparent 1.2px),
@@ -70,7 +110,7 @@ body::after{
 }
 
 @media(prefers-reduced-motion:reduce){
-  body::before,body::after{animation:none!important}
+  body::before,main::after{animation:none!important}
 }
 
 header:has(#adminHome:not([hidden])){justify-content:flex-start}
