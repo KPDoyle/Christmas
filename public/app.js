@@ -80,6 +80,7 @@ const opened=new Set();
 function restoreProgress(){opened.clear()}
 function saveProgress(){}
 const paintings=["scenes/village-christmas-carollers","scenes/victorian-christmas-by-the-fireside","scenes/christmas-eve-in-london"];
+const photoDays=new Set();
 const street=document.querySelector('.street');
 const mobileWindows=Array.from({length:25},(_,index)=>[12.5+(index%5)*18.75,12+Math.floor(index/5)*19]);
 function placeWindows(){
@@ -94,9 +95,19 @@ street.style.setProperty('--street','url(/hd/'+themeImage(defaultCalendarScene)+
 function themeImage(name){
   return ({'Dickensian London':'carol','Victorian Christmas market':'market','Snowy coaching inn':'inn'})[name] || (name?'scenes/'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-'):'carol');
 }
+function doorHasPersonalPhoto(button,n){
+  return photoDays.has(n)||state.filled?.includes(n)||Boolean(button.style.getPropertyValue('--uploaded-photo'));
+}
 function showOpened(button,n){
   button.classList.add('opened');
   button.setAttribute('aria-label',n+' December, opened. Revisit window');
+  if(doorHasPersonalPhoto(button,n)){
+    button.classList.add('personal');
+    button.style.removeProperty('--picture');
+    button.style.removeProperty('--crop');
+    return;
+  }
+  button.classList.remove('personal');
   button.style.setProperty('--picture','url(/'+paintings[(n-1)%3]+'.webp)');
   button.style.setProperty('--crop',(12+(n*19)%76)+'% '+(24+(n*13)%56)+'%');
 }
@@ -123,6 +134,8 @@ async function refresh(){
   state=await r.json();
   }
   showGift();
+  photoDays.clear();
+  for(const day of state.filled||[])photoDays.add(day);
   if(recipient){
     const theme=themeImage(state.background);
     street.style.setProperty('--street',state.customBackgroundUrl?'url("'+state.customBackgroundUrl+'")':'url(/hd/'+theme+'.webp)');
@@ -163,7 +176,9 @@ function setStudioPreview(kind,id){
   if(kind===studioPreviewKind && id===studioCalendarId)return;
   studioPreviewKind=kind;studioCalendarId=id;opened.clear();
   for(const button of el('grid').children){
-    button.classList.remove('opened');
+    button.classList.remove('opened','personal');
+    button.style.removeProperty('--picture');
+    button.style.removeProperty('--crop');
     button.setAttribute('aria-label',Number(button.textContent.replace('✓',''))+' December');
   }
 }
@@ -171,9 +186,9 @@ async function openDay(n){
   const selectedId=role==='admin'?studioCalendarId:'';
   const doorEndpoint=selectedId?'/api/recipients':endpoint;
   const current=++request;day=n;el('uploadFilename').textContent='';el('postNote').hidden=true;
-  el('card').hidden=true;el('media').replaceChildren();
-  if(objectUrl) URL.revokeObjectURL(objectUrl);
-  el('date').textContent=n+' December';el('photo').hidden=true;el('upload').hidden=role==='admin'||!state.guest;
+  el('card').hidden=true;el('card').removeAttribute('style');el('media').replaceChildren();
+  if(objectUrl) URL.revokeObjectURL(objectUrl);objectUrl=undefined;
+  el('date').textContent=n+' December';el('photo').removeAttribute('src');el('photo').hidden=true;el('upload').hidden=role==='admin'||!state.guest;
   el('upload').querySelector('input').value='';
   if(!el('popup').open)el('popup').showModal();
   el('notice').textContent='Opening your window…';
@@ -195,14 +210,36 @@ async function openDay(n){
     }
     const card=await cardResponse.json();
     if(current!==request)return;
-    opened.add(n);saveProgress();showOpened(el('door-'+n),n);
     el('postNote').textContent=card.note||'';el('postNote').hidden=!card.note;
-    if(card.background)el('card').style.setProperty('--postcard-art','url(/'+themeImage(card.background)+'.webp)');
     const photoQuery=new URLSearchParams({day:n});
     if(selectedId)photoQuery.set('id',selectedId);
-    const r=await fetch(doorEndpoint+'?'+photoQuery,{headers,cache:'no-store'});
+    // Recipients card payloads include hasPhoto. Skip the blob fetch when the API
+    // already knows there is no uploaded photo; still fetch for legacy/calendar APIs.
+    const r=card.hasPhoto===false
+      ? {ok:false,status:404}
+      : await fetch(doorEndpoint+'?'+photoQuery,{headers,cache:'no-store'});
     if(current!==request)return;
-    if(!r.ok && card.media){
+
+    if(r.ok){
+      const blob=await r.blob();
+      if(current!==request)return;
+      objectUrl=URL.createObjectURL(blob);
+      el('photo').src=objectUrl;
+      el('photo').alt='Your photo for '+n+' December';
+      el('photo').hidden=false;
+      photoDays.add(n);
+      if(Array.isArray(state.filled)&&!state.filled.includes(n))state.filled.push(n);
+      opened.add(n);saveProgress();showOpened(el('door-'+n),n);
+      el('card').hidden=!card.note;
+      el('notice').textContent='';
+      return;
+    }
+
+    photoDays.delete(n);
+    if(Array.isArray(state.filled))state.filled=state.filled.filter(day=>day!==n);
+    opened.add(n);saveProgress();showOpened(el('door-'+n),n);
+    if(card.background)el('card').style.setProperty('--postcard-art','url(/'+themeImage(card.background)+'.webp)');
+    if(card.media){
       const thisRequest=request;
       const animation=new Image();
       animation.alt=card.media.title||card.topic;
@@ -211,12 +248,7 @@ async function openDay(n){
       animation.src=mediaUrl(card.media);
     }
     el('card').hidden=false;
-    el('notice').textContent='';
-
-    if(current!==request)return;
-    if(!r.ok){el('notice').textContent=r.status===404?'':r.status===423?'This window opens on '+n+' December.':r.status===403?'Open the invitation link from your sender to view the photo.':'Could not load this photo. Please try again.';return}
-    const blob=await r.blob();if(current!==request)return;
-    objectUrl=URL.createObjectURL(blob);el('photo').src=objectUrl;el('photo').alt='Your photo for '+n+' December';el('photo').hidden=false;el('notice').textContent='';
+    el('notice').textContent=r.status===404?'':r.status===423?'This window opens on '+n+' December.':r.status===403?'Open the invitation link from your sender to view the photo.':'Could not load this photo. Please try again.';
   }catch{if(current===request)el('notice').textContent='Connection lost. Please try again.'}
 }
 el('popup').addEventListener('close',()=>{request++;el('media').replaceChildren()});
