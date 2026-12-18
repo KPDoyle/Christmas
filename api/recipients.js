@@ -16,6 +16,20 @@ function backgroundUrl(c){
 function view(c){
   return {...c,customBackground:Boolean(c.backgroundPath),customBackgroundUrl:backgroundUrl(c),invite:c.id+'.'+signature(c.id,'invite'),test:c.id+'.'+signature(c.id,'preview')};
 }
+async function filledDays(c){
+  const {blobs}=await list({prefix:'recipient-photos/'+c.id+'/',limit:100});
+  const days=new Set();
+  for(const blob of blobs){
+    const day=Number(String(blob.pathname.split('/').pop()||'').split('.')[0]);
+    if(day>=1&&day<=25&&!c.doors[day-1]?.preferAnimation)days.add(day);
+  }
+  return [...days].sort((a,b)=>a-b);
+}
+async function doorHasPhoto(c,day){
+  if(c.doors[day-1]?.preferAnimation)return false;
+  const {blobs}=await list({prefix:'recipient-photos/'+c.id+'/'+day+'.',limit:10});
+  return blobs.length>0;
+}
 async function read(path){
   const b=await get(path,{access:'private',useCache:false});
   return b?.statusCode===200?new Response(b.stream).json():null;
@@ -149,12 +163,16 @@ export default async function handler(req,res){
     if(req.method==='GET'){
       if(day){
         const door=c.doors[day-1];
-        if(req.query.card==='1')return res.json({topic:door.category,note:door.note||'',media:door.media,background:door.background||c.background});
+        if(req.query.card==='1'){
+          const hasPhoto=await doorHasPhoto(c,day);
+          return res.json({topic:door.category,note:door.note||'',media:hasPhoto?null:door.media,background:hasPhoto?'':(door.background||c.background),hasPhoto});
+        }
         if(door.preferAnimation)return res.status(404).end();
         for(const type of Object.values(photoTypes)){const photo=await get(photoPath(id,day,type),{access:'private',useCache:false});if(photo?.statusCode===200){res.setHeader('Content-Type',type.mime);return res.send(Buffer.from(await new Response(photo.stream).arrayBuffer()));}}
         return res.status(404).end();
       }
-      return res.json(admin?view(c):{unlocked,preview:test,recipientName:c.recipientName||'',senderName:c.senderName||'',dedication:c.dedication||'',background:c.background,backgrounds:rotationFor(c.background),customBackground:Boolean(c.backgroundPath),customBackgroundUrl:backgroundUrl(c)});
+      const filled=await filledDays(c);
+      return res.json(admin?{...view(c),filled}:{unlocked,preview:test,recipientName:c.recipientName||'',senderName:c.senderName||'',dedication:c.dedication||'',background:c.background,backgrounds:rotationFor(c.background),customBackground:Boolean(c.backgroundPath),customBackgroundUrl:backgroundUrl(c),filled});
     }
     if(!admin)return res.status(403).end();
     if(req.method==='POST'&&day&&c&&typeof req.body?.photo==='string'){
