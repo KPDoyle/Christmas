@@ -320,11 +320,18 @@ function display(c){
   updateCalendarEditStatus();
   el('matchGrid').replaceChildren(...c.doors.map((d,i)=>{
     const tile=document.createElement('button');tile.type='button';tile.className='matchTile';
-    const image=new Image();image.loading='lazy';image.alt='';image.src=mediaUrl(d.media);
-    const name=document.createElement('span');name.textContent=(i+1)+' Dec · '+d.category;
+    // Prefer the saved personal note; fall back to the topic only when none is saved.
+    // Discovery match tags stay hidden when a personal note is present (see lib/window-overview.js).
+    const personalNote=String(d.note||'').trim();
+    const topic=String(d.category||'').trim()||'Christmas';
+    const snippet=personalNote?(personalNote.length>100?personalNote.slice(0,99).trimEnd()+'…':personalNote):topic;
+    const image=new Image();image.loading='lazy';image.alt=snippet;image.src=mediaUrl(d.media);
+    const name=document.createElement('span');name.textContent=(i+1)+' Dec · '+snippet;
     tile.append(image,name);
-    if(d.media.matchType){const label=document.createElement('small');label.textContent=({full:'Full interest match',related:'Related interest',festive:'Christmas artwork'})[d.media.matchType];tile.append(label)}
-    if(d.media.matched?.length){const tags=document.createElement('small');tags.textContent='Matched: '+d.media.matched.join(', ');tile.append(tags)}
+    if(!personalNote){
+      if(d.media.matchType){const label=document.createElement('small');label.textContent=({full:'Full interest match',related:'Related interest',festive:'Christmas artwork'})[d.media.matchType];tile.append(label)}
+      if(d.media.matched?.length){const tags=document.createElement('small');tags.textContent='Matched: '+d.media.matched.join(', ');tile.append(tags)}
+    }
     tile.onclick=()=>{el('editDay').value=String(i+1);door();el('matches').open=false;el('editDay').focus()};
     return tile;
   }));
