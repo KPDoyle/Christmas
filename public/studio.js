@@ -243,6 +243,9 @@ function door(){
   el('nextDay').disabled=activeDay===current.doors.length;
   el('mediaHeading').textContent=activeDay+' December · Window content';
   el('saveNote').disabled=!drafts.has(activeDay);
+  const experience=current.experience||{},activity=experience.activities?.[activeDay],recording=experience.media?.[activeDay];
+  const descriptions={quiz:'Personal quiz',memory:'Memory matching',jigsaw:'Picture puzzle',hunt:'Hidden stars'};
+  el('pageExperienceStatus').textContent=[activity?descriptions[activity.type]:'No activity',recording?'Recording saved':'No recording'].join(' · ');
   const d=current.doors[activeDay-1];
   loadPhoto(current.id,activeDay);
   el('dayNote').value=d.note||'';
@@ -284,11 +287,13 @@ function updatePhotoTile(day,src){
     else tile.style.setProperty('--uploaded-photo','url("'+src+'")');
   }
 }
-el('experienceOpen').onclick=()=>{
+function openExperience(tab){
   if(!current||busy)return;
   if(hasEdits()){status.textContent='Save your current details and notes before editing the experience.';return}
-  PostExperienceStudio.open({gift:current,product:'calendar',day:activeDay,onSaved:updated=>{display(updated);status.textContent='Experience saved.'}});
-};
+  PostExperienceStudio.open({gift:current,product:'calendar',day:activeDay,tab,onSaved:updated=>{display(updated);status.textContent='Experience saved.'}});
+}
+el('experienceOpen').onclick=()=>openExperience('activities');
+el('pageExperienceOpen').onclick=()=>openExperience('activities');
 function display(c){
   el('experienceEntry').hidden=!c;
 
@@ -345,7 +350,7 @@ function display(c){
   for(const [day,src] of doorPhotos)updatePhotoTile(day,src);
   loadGridPhotos();
   const url=shareOrigin+'/#calendar='+c.invite;
-  el('inviteUrl').value=url;el('previewInvite').href='/#calendar='+c.test+'&preview=1';el('sharePreviewFrame').src=el('previewInvite').href;
+  el('inviteUrl').value=url;el('previewInvite').href='/?v='+encodeURIComponent(c.version||'')+'#calendar='+c.test+'&preview=1';el('sharePreviewFrame').src=el('previewInvite').href;
   el('openStudioPreview').href=el('previewInvite').href;
   el('previewInvite').target='_blank';el('previewInvite').rel='noopener';
   el('mailInvite').href='mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('Your Christmas advent calendar')+'&body='+encodeURIComponent('A little Christmas surprise for you. Open a window each day in December.\n\n'+url);

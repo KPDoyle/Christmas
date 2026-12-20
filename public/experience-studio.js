@@ -4,6 +4,10 @@
   const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
   const button=(text,fn,cls)=>{const b=make('button',text,cls);b.type='button';b.onclick=fn;return b};
   let model,kind,saveCallback,dialog,activeTab='presentation',selectedDay=1,recording,stream,recordTimer,recordFile,mediaUrl;
+  let hasPending=()=>false;
+  const noun=()=>kind==='book'?'page':'window';
+  const nounPlural=()=>noun()+'s';
+  const capital=()=>noun()[0].toUpperCase()+noun().slice(1);
   const defaultSettings={envelope:false,palette:'navy',music:'off',weather:'original',signature:'',replyEmail:'',occasionDate:'',trackViews:false};
   const activityNames={none:'No activity',quiz:'Personal quiz',memory:'Memory matching',jigsaw:'Picture puzzle',hunt:'Hidden stars'};
   const settings=()=>({...defaultSettings,...model.experience?.settings});
@@ -16,14 +20,16 @@
     return response.json();
   }
   async function commit(query,body,message){
-    if(dialog.dataset.busy==='true')return false;dialog.dataset.busy='true';dialog.querySelectorAll('button,input,textarea,select').forEach(n=>n.disabled=true);status('Saving…');
+    if(dialog.dataset.busy==='true')return false;dialog.dataset.busy='true';const controls=[...dialog.querySelectorAll('button,input,textarea,select')].map(n=>[n,n.disabled]);controls.forEach(([n])=>n.disabled=true);status('Saving…');
     try{const result=await request(query,body);model={...result,filled:result.filled||model.filled};saveCallback(model);status(message);return true}
     catch(error){status(error.message,true);return false}
-    finally{dialog.dataset.busy='false';dialog.querySelectorAll('button,input,textarea,select').forEach(n=>n.disabled=false)}
+    finally{dialog.dataset.busy='false';controls.forEach(([n,disabled])=>n.disabled=disabled)}
   }
-  function close(){if(dialog.dataset.busy==='true')return;stopRecording();if(mediaUrl)URL.revokeObjectURL(mediaUrl);mediaUrl='';recordFile=null;dialog.close()}
+  function allowLeave(){return !hasPending()||confirm('Discard unsaved changes on this '+noun()+'? Select Cancel to return and save them.')}
+  function close(){if(dialog.dataset.busy==='true'||!allowLeave())return;hasPending=()=>false;stopRecording();if(mediaUrl)URL.revokeObjectURL(mediaUrl);mediaUrl='';recordFile=null;dialog.close()}
   function stopRecording(){clearTimeout(recordTimer);if(recording?.state==='recording')recording.stop();if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
-  function selectTab(tab){
+  function selectTab(tab,force=false){
+    if(!force&&(activeTab===tab||!allowLeave()))return;hasPending=()=>false;
     stopRecording();recordFile=null;if(mediaUrl)URL.revokeObjectURL(mediaUrl);mediaUrl='';activeTab=tab;
     for(const b of dialog.querySelectorAll('[data-exp-tab]'))b.setAttribute('aria-selected',String(b.dataset.expTab===tab));
     for(const pane of dialog.querySelectorAll('[data-exp-pane]'))pane.hidden=pane.dataset.expPane!==tab;
@@ -61,15 +67,37 @@
     const signature=label(g,'Signature',input('text',s.signature,80),'Shown on the envelope (when enabled) and in the gift controls.');
     p.append(button('Save presentation',()=>commit({experience:'1'},{settings:{envelope:envelope.checked,palette:palette.value,music:music.value,weather:weather.value,signature:signature.value}},'Presentation saved. Open Preview & share to see it.'),'post-exp-primary'));
   }
-  function daySelector(p){const row=make('div',null,'post-exp-day');const select=options(model.doors.map((d,i)=>[String(i+1),kind==='book'?'Page '+(i+1):'Window '+(i+1)]),String(selectedDay));label(row,'Choose '+(kind==='book'?'a page':'a window'),select);select.onchange=()=>{selectedDay=Number(select.value);activeTab==='activities'?renderActivity():renderMedia()};p.append(row)}
+  function coverage(p,section){
+    const count=model.doors.length,saved=Object.keys(model.experience?.[section]||{}).filter(d=>Number(d)>=1&&Number(d)<=count).length;
+    const panel=make('div',null,'post-exp-coverage');
+    const label=section==='activities'?'Activities':'Recordings';
+    panel.append(make('p',label+': '+saved+' of '+count+' '+nounPlural()+' configured'));
+    const progress=make('progress');progress.max=count;progress.value=saved;progress.setAttribute('aria-label',label+' coverage');panel.append(progress);p.append(panel);
+  }
+  function daySelector(p){
+    const row=make('div',null,'post-exp-day'),select=options(model.doors.map((d,i)=>{
+      const a=model.experience?.activities?.[i+1],m=model.experience?.media?.[i+1];return [String(i+1),capital()+' '+(i+1)+' · '+(a?activityNames[a.type]:'No activity')+(m?' · Recording':'')];
+    }),String(selectedDay));
+    label(row,'Choose '+(kind==='book'?'a page':'a window'),select);select.onchange=()=>{
+      if(!allowLeave()){select.value=String(selectedDay);return}
+      hasPending=()=>false;selectedDay=Number(select.value);status('');activeTab==='activities'?renderActivity():renderMedia();
+    };p.append(row);
+  }
+  function scopePicker(g,what){
+    const article=what==='activity'?'an':'a',plural=what==='activity'?'activities':'recordings';
+    return label(g,'Apply '+what+' to',options([['one','This '+noun()+' only'],['missing','All '+nounPlural()+' without '+article+' '+what],['all','Every '+noun()+' (replace existing '+plural+')']],'one'));
+  }
+  function daysFor(scope,section){
+    const days=model.doors.map((_,i)=>i+1);return scope==='all'?days:scope==='missing'?days.filter(d=>!model.experience?.[section]?.[d]):[selectedDay];
+  }
   function renderActivity(){
-    const p=$('post-exp-activities');p.replaceChildren(make('h3','Make it interactive'),make('p','Add an optional activity after the original picture and personal note.','post-exp-intro'));daySelector(p);
+    const p=$('post-exp-activities');p.replaceChildren(make('h3','Make every '+noun()+' interactive'),make('p','Choose an activity for an individual '+noun()+', or apply it across the entire '+kind+'. Pictures and notes stay as they are.','post-exp-intro'));coverage(p,'activities');daySelector(p);
     const g=make('div',null,'post-exp-fields');p.append(g);
     const existing=model.experience?.activities?.[selectedDay]||{type:'none'};
     const type=label(g,'Activity type',options(Object.entries(activityNames),existing.type));
     const details=make('div',null,'post-exp-fields');g.append(details);
     let q,answers,correct,explanation,theme;
-    function showFields(){details.replaceChildren();
+    function showFields(){details.replaceChildren();theme=null;
       if(type.value==='quiz'){
         const a=existing.type==='quiz'?existing:{};
         q=label(details,'Question',input('text',a.question||'',180));
@@ -78,17 +106,31 @@
         explanation=label(details,'Interesting detail after answering',textarea(a.explanation||'',240,2));
       }else if(type.value==='memory'||type.value==='hunt'){
         theme=label(details,'Theme',options([['animals','Animals'],['christmas','Christmas'],['garden','Garden'],['travel','Travel']],existing.theme||'animals'));
-      }else if(type.value==='jigsaw')details.append(make('p','The recipient’s existing picture becomes a nine-piece swap puzzle.','post-exp-intro'));
+      }else if(type.value==='jigsaw')details.append(make('p','Each '+noun()+'’s own picture becomes a nine-piece swap puzzle.','post-exp-intro'));
     }
-    type.onchange=showFields;showFields();
-    p.append(button('Save activity',async()=>{
-      const a=type.value==='none'?null:type.value==='quiz'?{type:'quiz',question:q.value,choices:answers.map(x=>x.value),answer:Number(correct.value),explanation:explanation.value}:{type:type.value,theme:theme?.value||'animals'};
-      if(await commit({experience:'1'},{activities:{[selectedDay]:a}},'Activity saved.'))renderActivity();
-    },'post-exp-primary'));
+    function readActivity(){return type.value==='none'?null:type.value==='quiz'?{type:'quiz',question:q.value,choices:answers.map(x=>x.value),answer:Number(correct.value),explanation:explanation.value}:{type:type.value,theme:theme?.value||'animals'}}
+    type.onchange=showFields;showFields();const original=JSON.stringify(readActivity());
+    hasPending=()=>JSON.stringify(readActivity())!==original;
+    const scope=scopePicker(g,'activity'),actions=make('div',null,'post-exp-actions');
+    const save=button('Save on '+capital()+' '+selectedDay,async()=>{
+      const days=daysFor(scope.value,'activities'),a=readActivity();
+      if(!days.length){status('Every '+noun()+' already has an activity. Choose a single '+noun()+' or replace existing activities.',true);return}
+      if(scope.value==='all'&&days.some(d=>model.experience?.activities?.[d])&&!confirm((a?'Replace':'Remove')+' existing activities on every '+noun()+'?'))return;
+      if(scope.value==='missing'&&!a){status('Choose an activity to fill unconfigured '+nounPlural()+'.',true);return}
+      if(await commit({experience:'1'},{activities:Object.fromEntries(days.map(d=>[d,a]))},'Activity saved on '+days.length+' '+(days.length===1?noun():nounPlural())+'.'))renderActivity();
+    },'post-exp-primary');
+    scope.onchange=()=>{save.textContent=scope.value==='one'?'Save on '+capital()+' '+selectedDay:scope.value==='all'?'Apply to all '+model.doors.length+' '+nounPlural():'Fill '+daysFor('missing','activities').length+' remaining '+nounPlural()};
+    actions.append(save,button('Add a mix to all empty '+nounPlural(),async()=>{
+      const days=daysFor('missing','activities');if(!days.length){status('Every '+noun()+' already has an activity.');return}
+      if(!allowLeave())return;
+      const types=['memory','jigsaw','hunt'],mix=Object.fromEntries(days.map(d=>[d,{type:types[(d-1)%types.length],theme:theme?.value||'animals'}]));
+      if(await commit({experience:'1'},{activities:mix},'A mix of activities saved on '+days.length+' '+nounPlural()+'.'))renderActivity();
+    }));
+    p.append(actions);
   }
   function renderMedia(){
     stopRecording();recordFile=null;if(mediaUrl)URL.revokeObjectURL(mediaUrl);mediaUrl='';
-    const p=$('post-exp-recordings');p.replaceChildren(make('h3','A little more personal'),make('p','Attach a short voice greeting or video. It is shared privately using the existing recipient link, not published to a public gallery.','post-exp-intro'));daySelector(p);
+    const p=$('post-exp-recordings');p.replaceChildren(make('h3','A little more personal'),make('p','Attach a short voice greeting or video. It is shared privately using the existing recipient link, not published to a public gallery.','post-exp-intro'));coverage(p,'media');daySelector(p);
     const g=make('div',null,'post-exp-fields');p.append(g);
     const saved=model.experience?.media?.[selectedDay],title=label(g,'Recording title',input('text',saved?.label||'',100));
     const file=label(g,'Choose an audio or video file',input('file'), 'MP3, M4A, WAV, OGG, WebM or MP4, up to 2.5 MB. Short clips work best.');file.accept='audio/mpeg,audio/mp4,audio/wav,audio/x-wav,audio/ogg,audio/webm,video/mp4,video/webm,.m4a,.mp3,.wav,.ogg,.webm,.mp4';
@@ -109,12 +151,15 @@
         recording.start();rec.textContent='Stop recording';rstatus.textContent='Recording… up to 45 seconds.';recordTimer=setTimeout(stopRecording,45000);
       }catch{rstatus.textContent='Microphone access was not available. You can upload a recording instead.'}
     });g.append(rec);
-    const actions=make('div',null,'post-exp-actions');
+    const scope=scopePicker(g,'recording'),actions=make('div',null,'post-exp-actions');
+    hasPending=()=>Boolean(recordFile||recording?.state==='recording');
     actions.append(button('Save recording',async()=>{
       if(!recordFile){status('Choose or record a short clip first.',true);return}
-      const ext=recordFile.name.split('.').pop().toLowerCase();const map={mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',ogg:'audio/ogg',mp4:'video/mp4',webm:'video/webm'};const raw=recordFile.type.split(';')[0];const mime=({'audio/x-m4a':'audio/mp4','audio/wave':'audio/wav','audio/vnd.wave':'audio/wav'})[raw]||raw||map[ext]||'';try{const data=await encodeFile(recordFile);if(await commit({experienceMedia:'1',day:selectedDay},{data,mime,label:title.value},'Recording saved.'))renderMedia()}catch(e){status(e.message,true)}
+      const days=daysFor(scope.value,'media');if(!days.length){status('All '+nounPlural()+' already have recordings.',true);return}
+      if(scope.value==='all'&&days.some(d=>model.experience?.media?.[d])&&!confirm('Replace the existing recordings on every '+noun()+'?'))return;
+      const ext=recordFile.name.split('.').pop().toLowerCase();const map={mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',ogg:'audio/ogg',mp4:'video/mp4',webm:'video/webm'};const raw=recordFile.type.split(';')[0];const mime=({'audio/x-m4a':'audio/mp4','audio/wave':'audio/wav','audio/vnd.wave':'audio/wav'})[raw]||raw||map[ext]||'';try{const data=await encodeFile(recordFile);if(await commit({experienceMedia:'1',day:selectedDay},{data,mime,label:title.value,scope:scope.value},'Recording saved on '+days.length+' '+(days.length===1?noun():nounPlural())+'.'))renderMedia()}catch(e){status(e.message,true)}
     },'post-exp-primary'));
-    if(saved)actions.append(button('Remove recording',async()=>{if(!confirm('Remove the recording from this gift?'))return;if(await commit({experienceMedia:'1',day:selectedDay},{remove:true},'Recording removed.'))renderMedia()}));
+    if(saved)actions.append(button('Remove recording',async()=>{if(!confirm('Remove the recording from this '+noun()+'?'))return;if(await commit({experienceMedia:'1',day:selectedDay},{remove:true},'Recording removed.'))renderMedia()}));
     p.append(actions);
   }
   function download(name,content,type){const url=URL.createObjectURL(new Blob([content],{type}));const a=make('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}
@@ -158,6 +203,6 @@
     p.append(button('Save delivery preferences',()=>commit({experience:'1'},{settings:{occasionDate:date.value,replyEmail:reply.value,trackViews:track.checked}},'Delivery preferences saved.'),'post-exp-primary'));
   }
   window.PostExperienceStudio={
-    open({gift,product,day=1,onSaved}){if(!gift?.id)return;model=gift;kind=product;selectedDay=Math.max(1,Math.min(gift.doors.length,Number(day)||1));saveCallback=onSaved;if(!dialog)makeDialog();$('postExpFor').textContent=(gift.recipientName?'For '+gift.recipientName:'Saved '+kind)+' · '+gift.doors.length+(kind==='book'?' pages':' windows');dialog.showModal();selectTab('presentation')},
+    open({gift,product,day=1,onSaved,tab='activities'}){if(!gift?.id)return;model=gift;kind=product;selectedDay=Math.max(1,Math.min(gift.doors.length,Number(day)||1));saveCallback=onSaved;if(!dialog)makeDialog();$('postExpFor').textContent=(gift.recipientName?'For '+gift.recipientName:'Saved '+kind)+' · '+gift.doors.length+(kind==='book'?' pages':' windows');dialog.showModal();selectTab(tab,true)},
   };
 })();

@@ -90,11 +90,11 @@
     positions.slice(0,8).forEach((pos,i)=>{const star=i<3,b=button(star?'✦':icons[i%icons.length],()=>{if(!star){result.textContent='Keep looking: '+count+' / 3 stars';return}b.disabled=true;b.classList.add('is-correct');b.textContent='✓';count++;result.textContent=count===3?'You found all three stars!':count+' / 3 stars'},'post-exp-hidden-object');b.style.left=(13+(pos%4)*24)+'%';b.style.top=(16+Math.floor(pos/4)*31)+'%';b.setAttribute('aria-label',star?'Hidden golden star':icons[i%icons.length]);scene.append(b)});
     body.append(button('Play again',()=>playHunt(a,src)));
   }
-  async function playMedia(day,media){
+  async function playMedia(day,media,context=opts){
     const body=game(media.label||'A personal message','A little something recorded just for you.');const status=live(body,'Loading your recording…');
     try{
-      const query=new URLSearchParams({experienceMedia:'1',day:String(day)});if(opts.id)query.set('id',opts.id);
-      const r=await fetch('/api/recipients?'+query,{headers:opts.headers,cache:'no-store'});if(!r.ok)throw Error();const blob=await r.blob();if(!gameDialog.open||!body.isConnected)return;mediaObjectUrl=URL.createObjectURL(blob);const player=make(media.kind==='video'?'video':'audio');player.src=mediaObjectUrl;player.controls=true;player.preload='metadata';body.insertBefore(player,status);status.textContent='Press play to enjoy your message.';stopSound();
+      const query=new URLSearchParams({experienceMedia:'1',day:String(day)});if(context.id)query.set('id',context.id);
+      const r=await fetch('/api/recipients?'+query,{headers:context.headers,cache:'no-store'});if(!r.ok)throw Error();const blob=await r.blob();if(!gameDialog.open||!body.isConnected)return;mediaObjectUrl=URL.createObjectURL(blob);const player=make(media.kind==='video'?'video':'audio');player.src=mediaObjectUrl;player.controls=true;player.preload='metadata';body.insertBefore(player,status);status.textContent='Press play to enjoy your message.';stopSound();
     }catch{status.textContent='The recording could not load. Please close and try again.'}
   }
   window.PostExperience={
@@ -113,13 +113,13 @@
       applyWeather(s.weather);
       if(s.envelope)envelope(s,state.recipientName,state.senderName);
     },
-    mount(container,day,src,experience){
-      if(!container)return;container.querySelector('.post-exp-page-actions')?.remove();const x=experience||payload;
-      const activity=opts.demo?sampleActivity(day):x?.activities?.[day],media=x?.media?.[day];if(!activity&&!media)return;
-      const actions=make('div',null,'post-exp-page-actions');
+    mount(container,day,src,experience,context={}){
+      if(!container)return;container.querySelector('.post-exp-page-actions')?.remove();const x=experience===undefined?payload:experience;
+      const activity=opts.demo&&experience===undefined?sampleActivity(day):x?.activities?.[day],media=x?.media?.[day];if(!activity&&!media)return;
+      const actions=make('div',null,'post-exp-page-actions');actions.setAttribute('aria-label','Activities and personal messages');
       if(activity)actions.append(button(names[activity.type]||'Play activity',()=>{const img=typeof src==='function'?src():src;switch(activity.type){case 'quiz':playQuiz(activity);break;case 'memory':playMemory(activity);break;case 'jigsaw':playJigsaw(img);break;case 'hunt':playHunt(activity,img);break}},'post-exp-action'));
-      if(media)actions.append(button(media.kind==='video'?'▶ Watch personal video':'♪ Listen to personal message',()=>playMedia(day,media),'post-exp-action'));
-      container.append(actions);
+      if(media)actions.append(button(media.kind==='video'?'▶ Watch personal video':'♪ Listen to personal message',()=>playMedia(day,media,{...opts,...context}),'post-exp-action'));
+      const nav=container.querySelector('.book-controls');if(nav)nav.before(actions);else container.append(actions);
     },
     clear(container){container?.querySelector('.post-exp-page-actions')?.remove()},
     addSample(){

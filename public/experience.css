@@ -46,3 +46,10 @@ dialog.post-exp-dialog::before,dialog.post-exp-game::before,dialog.post-exp-enve
 dialog.post-exp-dialog,dialog.post-exp-game{text-align:left;background:linear-gradient(145deg,#19394e,#0a2135)!important;color:#fce8bb}
 dialog.post-exp-envelope{text-align:center;background:radial-gradient(ellipse at 50% 20%,#24465c,#091b2e 75%)!important;color:#fce8bb}
 .post-exp-game .post-exp-head h2,.post-exp-dialog .post-exp-head h2{text-align:left}
+
+.post-exp-page-editor{margin-top:18px;padding:12px 0 0;border-top:1px solid #c9a86c60}
+.post-exp-page-editor p{font:13px/1.5 system-ui,sans-serif;margin:7px 0;color:#eadcba}
+.post-exp-coverage{margin:12px 0;padding:12px;border:1px solid #c9a86c60;border-radius:8px;background:#0b253a;color:#fce8bb}
+.post-exp-coverage p{font:13px/1.4 system-ui,sans-serif;margin:0 0 8px}
+.post-exp-coverage progress{width:100%;height:8px;accent-color:#e7c789;display:block}
+.post-exp-page-actions{min-height:44px}

@@ -203,7 +203,7 @@ async function openDay(n){
   try{
     const query=new URLSearchParams({card:'1',day:n,topic:chosenTopic});
     if(selectedId)query.set('id',selectedId);
-    const cardResponse=await fetch(doorEndpoint+'?'+query,{headers});
+    const cardResponse=await fetch(doorEndpoint+'?'+query,{headers,cache:'no-store'});
     if(current!==request)return;
     if(!cardResponse.ok){
       el('notice').textContent=cardResponse.status===423?'This window opens on '+n+' December.':cardResponse.status===403?'Use the guest link from your sender to open this door.':'This window could not load. Please reopen it.';
@@ -233,7 +233,7 @@ async function openDay(n){
       opened.add(n);saveProgress();showOpened(el('door-'+n),n);
       el('card').hidden=!card.note;
       el('notice').textContent='';
-      if(recipient)PostExperience.mount(el('popup'),n,()=>el('photo').src,state.experience);
+      if(recipient||selectedId)PostExperience.mount(el('popup'),n,()=>el('photo').src,card.experience??{},{headers,id:selectedId||undefined});
       return;
     }
 
@@ -250,7 +250,7 @@ async function openDay(n){
       animation.src=mediaUrl(card.media);
     }
     el('card').hidden=false;
-    if(recipient)PostExperience.mount(el('popup'),n,()=>el('media').querySelector('img')?.src,state.experience);
+    if(recipient||selectedId)PostExperience.mount(el('popup'),n,()=>el('media').querySelector('img')?.src,card.experience??{},{headers,id:selectedId||undefined});
     el('notice').textContent=r.status===404?'':r.status===423?'This window opens on '+n+' December.':r.status===403?'Open the invitation link from your sender to view the photo.':'Could not load this photo. Please try again.';
   }catch{if(current===request)el('notice').textContent='Connection lost. Please try again.'}
 }

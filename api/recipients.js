@@ -5,7 +5,7 @@ import {findGifs,chooseDoorMedia} from '../lib/discovery.js';
 
 import {backgrounds,calendarBackgrounds,backgroundGroups,rotationFor} from '../lib/backgrounds.js';
 import {accountSession} from '../lib/owner/session.js';
-import {applyExperience,publicExperience,cloneExperience,defaultExperience,checkMedia,mediaLabel} from '../lib/experience.js';
+import {applyExperience,publicExperience,cloneExperience,defaultExperience,checkMedia,mediaLabel,pageExperience,targetDays,unreferencedMediaPaths} from '../lib/experience.js';
 const experiencePrefix=id=>'recipient-experience/'+id+'/';
 const prefix='recipient-calendars/';
 const pathFor=id=>prefix+id+'.json';
@@ -192,18 +192,20 @@ export default async function handler(req,res){
       let path='';
       if(req.body.remove===true)delete next.experience.media[day];
       else{
+        const days=targetDays(c,day,req.body?.scope||'one','media');
+        if(!days.length)return res.status(400).send('Every page or window already has a recording.');
         const mime=String(req.body?.mime||'').split(';')[0].toLowerCase(),bytes=Buffer.from(String(req.body?.data||''),'base64'),extension=checkMedia(mime,bytes);
         const label=mediaLabel(req.body?.label)|| (mime.startsWith('video/')?'Personal video':'Personal voice message');
         path=experiencePrefix(id)+day+'-'+randomBytes(12).toString('hex')+'.'+extension;
         await put(path,bytes,{access:'private',allowOverwrite:false,contentType:mime,cacheControlMaxAge:60});
-        next.experience.media[day]={path,mime,kind:mime.startsWith('video/')?'video':'audio',label};
+        for(const d of days)next.experience.media[d]={path,mime,kind:mime.startsWith('video/')?'video':'audio',label};
       }
       try{
         if((await read(pathFor(id)))?.version!==c.version)throw Object.assign(new Error('This gift changed. Reopen it before saving.'),{status:409});
         next.version=randomBytes(12).toString('hex');
         await put(pathFor(id),JSON.stringify(next),{access:'private',allowOverwrite:true,contentType:'application/json'});
       }catch(error){if(path)try{await del(path)}catch{}throw error}
-      if(old?.path&&old.path.startsWith(experiencePrefix(id)))try{await del(old.path)}catch{}
+      for(const oldPath of unreferencedMediaPaths(c.experience?.media,next.experience.media))if(oldPath.startsWith(experiencePrefix(id)))try{await del(oldPath)}catch{}
       return res.json(view(next));
     }
     if(req.query.experience==='1'){
@@ -220,7 +222,7 @@ export default async function handler(req,res){
         const door=c.doors[day-1];
         if(req.query.card==='1'){
           const hasPhoto=await doorHasPhoto(c,day);
-          return res.json({topic:door.category,note:door.note||'',media:hasPhoto?null:door.media,background:hasPhoto?'':(door.background||c.background),hasPhoto});
+          return res.json({topic:door.category,note:door.note||'',media:hasPhoto?null:door.media,background:hasPhoto?'':(door.background||c.background),hasPhoto,experience:pageExperience(c,day)});
         }
         if(door.preferAnimation)return res.status(404).end();
         for(const type of Object.values(photoTypes)){const photo=await get(photoPath(id,day,type),{access:'private',useCache:false});if(photo?.statusCode===200){res.setHeader('Content-Type',type.mime);return res.send(Buffer.from(await new Response(photo.stream).arrayBuffer()));}}
