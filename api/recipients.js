@@ -5,6 +5,8 @@ import {findGifs,chooseDoorMedia} from '../lib/discovery.js';
 
 import {backgrounds,calendarBackgrounds,backgroundGroups,rotationFor} from '../lib/backgrounds.js';
 import {accountSession} from '../lib/owner/session.js';
+import {applyExperience,publicExperience,cloneExperience,defaultExperience,checkMedia,mediaLabel} from '../lib/experience.js';
+const experiencePrefix=id=>'recipient-experience/'+id+'/';
 const prefix='recipient-calendars/';
 const pathFor=id=>prefix+id+'.json';
 const photoTypes={jpeg:{ext:'jpg',mime:'image/jpeg'},gif:{ext:'gif',mime:'image/gif'},webp:{ext:'webp',mime:'image/webp'}};
@@ -141,7 +143,7 @@ export default async function handler(req,res){
         for(const type of Object.values(photoTypes)){const photo=await get(photoPath(id,day,type),{access:'private',useCache:false});if(photo?.statusCode===200)await put(photoPath(cloneId,day,type),Buffer.from(await new Response(photo.stream).arrayBuffer()),{access:'private',allowOverwrite:true,contentType:type.mime});}
       }
       if((await read(pathFor(id)))?.version!==c.version)throw Object.assign(new Error('The template changed while it was being copied. Please try again.'),{status:409});
-      const clone={...c,id:cloneId,email,recipientName:personalText(input.recipientName,60),senderName:personalText(input.senderName,60),dedication:personalText(input.dedication,400),interests,background,backgroundPath,doors,organiser:session.account.email,version:randomBytes(12).toString('hex')};
+      const clone={...c,id:cloneId,email,experience:cloneExperience(c),recipientName:personalText(input.recipientName,60),senderName:personalText(input.senderName,60),dedication:personalText(input.dedication,400),interests,background,backgroundPath,doors,organiser:session.account.email,version:randomBytes(12).toString('hex')};
       await put(pathFor(cloneId),JSON.stringify(clone),{access:'private',allowOverwrite:false,contentType:'application/json'});
       return res.json(view(clone));
     }
@@ -153,6 +155,8 @@ export default async function handler(req,res){
       const photos=await list({prefix:'recipient-photos/'+id+'/',limit:100});
       if(photos.blobs.length)await del(photos.blobs.map(photo=>photo.url));
       if(c.backgroundPath)await del(c.backgroundPath);
+      const extra=await list({prefix:experiencePrefix(id),limit:100});
+      if(extra.blobs.length)await del(extra.blobs.map(b=>b.url));
       await del(pathFor(id));
       return res.json({deleted:true});
     }
@@ -160,6 +164,57 @@ export default async function handler(req,res){
     const day=Number(req.query.day);
     if(req.query.day&&(!Number.isInteger(day)||day<1||day>25))throw bad('Invalid door.');
     const unlocked=25;
+    // Optional interactive gift features use the same owner/recipient authorization as photos.
+    if(req.query.experienceViewed==='1'){
+      if(!c||req.method!=='POST'||admin||test||!c.experience?.settings?.trackViews)return res.status(403).end();
+      const receipt=experiencePrefix(id)+'viewed.json';
+      if(!await read(receipt))await put(receipt,JSON.stringify({viewedAt:new Date().toISOString()}),{access:'private',allowOverwrite:true,contentType:'application/json'});
+      return res.json({ok:true});
+    }
+    if(req.query.experienceStatus==='1'){
+      if(!admin||!c||req.method!=='GET')return res.status(403).end();
+      const receipt=await read(experiencePrefix(id)+'viewed.json');
+      return res.json({viewedAt:receipt?.viewedAt||null});
+    }
+    if(req.query.experienceMedia==='1'){
+      if(!c||!day)throw bad('Choose a page or window.');
+      const old=c.experience?.media?.[day];
+      if(req.method==='GET'){
+        if(!old?.path||!old.path.startsWith(experiencePrefix(id)))return res.status(404).end();
+        const item=await get(old.path,{access:'private',useCache:false});
+        if(item?.statusCode!==200||!item.stream)return res.status(404).end();
+        res.setHeader('Content-Type',old.mime);res.setHeader('X-Content-Type-Options','nosniff');
+        return res.send(Buffer.from(await new Response(item.stream).arrayBuffer()));
+      }
+      if(req.method!=='POST'||!admin)return res.status(403).end();
+      if(req.body?.version!==c.version)return res.status(409).send('This gift changed. Reopen it before saving.');
+      const next={...c,experience:c.experience?structuredClone(c.experience):defaultExperience()};
+      let path='';
+      if(req.body.remove===true)delete next.experience.media[day];
+      else{
+        const mime=String(req.body?.mime||'').split(';')[0].toLowerCase(),bytes=Buffer.from(String(req.body?.data||''),'base64'),extension=checkMedia(mime,bytes);
+        const label=mediaLabel(req.body?.label)|| (mime.startsWith('video/')?'Personal video':'Personal voice message');
+        path=experiencePrefix(id)+day+'-'+randomBytes(12).toString('hex')+'.'+extension;
+        await put(path,bytes,{access:'private',allowOverwrite:false,contentType:mime,cacheControlMaxAge:60});
+        next.experience.media[day]={path,mime,kind:mime.startsWith('video/')?'video':'audio',label};
+      }
+      try{
+        if((await read(pathFor(id)))?.version!==c.version)throw Object.assign(new Error('This gift changed. Reopen it before saving.'),{status:409});
+        next.version=randomBytes(12).toString('hex');
+        await put(pathFor(id),JSON.stringify(next),{access:'private',allowOverwrite:true,contentType:'application/json'});
+      }catch(error){if(path)try{await del(path)}catch{}throw error}
+      if(old?.path&&old.path.startsWith(experiencePrefix(id)))try{await del(old.path)}catch{}
+      return res.json(view(next));
+    }
+    if(req.query.experience==='1'){
+      if(!admin||!c||req.method!=='POST')return res.status(403).end();
+      if(req.body?.version!==c.version)return res.status(409).send('This gift changed. Reopen it before saving.');
+      const next=applyExperience(c,req.body);
+      if((await read(pathFor(id)))?.version!==c.version)return res.status(409).send('This gift changed. Reopen it before saving.');
+      next.version=randomBytes(12).toString('hex');
+      await put(pathFor(id),JSON.stringify(next),{access:'private',allowOverwrite:true,contentType:'application/json'});
+      return res.json(view(next));
+    }
     if(req.method==='GET'){
       if(day){
         const door=c.doors[day-1];
@@ -172,7 +227,7 @@ export default async function handler(req,res){
         return res.status(404).end();
       }
       const filled=await filledDays(c);
-      return res.json(admin?{...view(c),filled}:{unlocked,preview:test,recipientName:c.recipientName||'',senderName:c.senderName||'',dedication:c.dedication||'',background:c.background,backgrounds:rotationFor(c.background),customBackground:Boolean(c.backgroundPath),customBackgroundUrl:backgroundUrl(c),filled});
+      return res.json(admin?{...view(c),filled}:{unlocked,preview:test,recipientName:c.recipientName||'',senderName:c.senderName||'',dedication:c.dedication||'',background:c.background,backgrounds:rotationFor(c.background),customBackground:Boolean(c.backgroundPath),customBackgroundUrl:backgroundUrl(c),experience:publicExperience(c),filled});
     }
     if(!admin)return res.status(403).end();
     if(req.method==='POST'&&day&&c&&typeof req.body?.photo==='string'){
@@ -255,7 +310,7 @@ export default async function handler(req,res){
         indexes.push(i);return {category,background:'',note:old?.note||'',custom:false};
       });
       await populate(doors,indexes);
-      next={id:c?.id||randomBytes(16).toString('hex'),email,interests,background,backgroundPath:c?.backgroundPath||'',doors,recipientName:personalText(input.recipientName??c?.recipientName,60),senderName:personalText(input.senderName??c?.senderName,60),dedication:personalText(input.dedication??c?.dedication,400)};
+      next={id:c?.id||randomBytes(16).toString('hex'),email,interests,background,experience:c?.experience,backgroundPath:c?.backgroundPath||'',doors,recipientName:personalText(input.recipientName??c?.recipientName,60),senderName:personalText(input.senderName??c?.senderName,60),dedication:personalText(input.dedication??c?.dedication,400)};
     }
     next.organiser=session.account.email;
     next.version=randomBytes(12).toString('hex');

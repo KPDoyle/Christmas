@@ -134,6 +134,7 @@ async function refresh(){
   state=await r.json();
   }
   showGift();
+  if(recipient)PostExperience.setup(state,{headers,preview:state.preview,key:recipient});else if(demo)PostExperience.addSample();
   photoDays.clear();
   for(const day of state.filled||[])photoDays.add(day);
   if(recipient){
@@ -185,7 +186,7 @@ function setStudioPreview(kind,id){
 async function openDay(n){
   const selectedId=role==='admin'?studioCalendarId:'';
   const doorEndpoint=selectedId?'/api/recipients':endpoint;
-  const current=++request;day=n;el('uploadFilename').textContent='';el('postNote').hidden=true;
+  const current=++request;day=n;PostExperience.clear(el('popup'));el('uploadFilename').textContent='';el('postNote').hidden=true;
   el('card').hidden=true;el('card').removeAttribute('style');el('media').replaceChildren();
   if(objectUrl) URL.revokeObjectURL(objectUrl);objectUrl=undefined;
   el('date').textContent=n+' December';el('photo').removeAttribute('src');el('photo').hidden=true;el('upload').hidden=role==='admin'||!state.guest;
@@ -197,7 +198,7 @@ async function openDay(n){
     const img=new Image();img.src='/'+themeImage(scene)+'.webp';img.alt=scene;
     el('media').replaceChildren(img);
     el('postNote').textContent=note;el('postNote').hidden=false;el('card').hidden=false;el('notice').textContent='';
-    opened.add(n);saveProgress();showOpened(el('door-'+n),n);return;
+    opened.add(n);saveProgress();showOpened(el('door-'+n),n);if(demo)PostExperience.mount(el('popup'),n,()=>el('media').querySelector('img')?.src);return;
   }
   try{
     const query=new URLSearchParams({card:'1',day:n,topic:chosenTopic});
@@ -232,6 +233,7 @@ async function openDay(n){
       opened.add(n);saveProgress();showOpened(el('door-'+n),n);
       el('card').hidden=!card.note;
       el('notice').textContent='';
+      if(recipient)PostExperience.mount(el('popup'),n,()=>el('photo').src,state.experience);
       return;
     }
 
@@ -248,10 +250,11 @@ async function openDay(n){
       animation.src=mediaUrl(card.media);
     }
     el('card').hidden=false;
+    if(recipient)PostExperience.mount(el('popup'),n,()=>el('media').querySelector('img')?.src,state.experience);
     el('notice').textContent=r.status===404?'':r.status===423?'This window opens on '+n+' December.':r.status===403?'Open the invitation link from your sender to view the photo.':'Could not load this photo. Please try again.';
   }catch{if(current===request)el('notice').textContent='Connection lost. Please try again.'}
 }
-el('popup').addEventListener('close',()=>{request++;el('media').replaceChildren()});
+el('popup').addEventListener('close',()=>{request++;el('media').replaceChildren();PostExperience.clear(el('popup'))});
 el('close').onclick=()=>el('popup').close();
 el('share').onclick=async()=>{
   const url=shareOrigin+'/#gift='+state.guest+'&topic='+encodeURIComponent(chosenTopic);

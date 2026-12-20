@@ -284,7 +284,14 @@ function updatePhotoTile(day,src){
     else tile.style.setProperty('--uploaded-photo','url("'+src+'")');
   }
 }
+el('experienceOpen').onclick=()=>{
+  if(!current||busy)return;
+  if(hasEdits()){status.textContent='Save your current details and notes before editing the experience.';return}
+  PostExperienceStudio.open({gift:current,product:'calendar',day:activeDay,onSaved:updated=>{display(updated);status.textContent='Experience saved.'}});
+};
 function display(c){
+  el('experienceEntry').hidden=!c;
+
   gridRevision++;
   creatingCalendar=!c;
   clearCustomBackgroundOnSave=false;
@@ -356,6 +363,7 @@ async function open(id){
   const c=id?await api(id):null;templateSource=null;templateSourceId='';creatingCalendar=!id;drafts.clear();el('editDay').value='1';activeSection='recipientForm';display(c);if(c){el('calendarStart').hidden=true;el('openCalendarPanel').hidden=true;el('templateCalendarPanel').hidden=true}status.textContent='';
 }
 function showCalendarStart(panel=''){
+  el('experienceEntry').hidden=true;
   el('backToCalendarOptions').hidden=true;
   el('calendarStart').hidden=Boolean(panel);
   el('openCalendarPanel').hidden=panel!=='open';
