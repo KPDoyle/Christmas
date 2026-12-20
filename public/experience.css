@@ -40,3 +40,9 @@
 @keyframes post-exp-fall{from{transform:translate(0,-10px)}to{transform:translate(60px,105vh)}}@keyframes post-exp-petals{0%{transform:translate(0,-10px) rotate(0deg)}100%{transform:translate(-100px,105vh) rotate(360deg)}}@keyframes post-exp-firefly{0%,100%{transform:translate(0,0);opacity:.1}50%{transform:translate(25px,-30px);opacity:.9}}
 @media(max-width:600px){.post-exp-entry{align-items:stretch;flex-direction:column;gap:10px}.post-exp-head{padding:17px 16px}.post-exp-tabs{padding:10px;gap:4px}.post-exp-tabs button{font-size:11px;min-height:38px;padding:7px 6px}.post-exp-content{padding:17px 16px 8px}#postExpStatus{padding:8px 16px 16px}.post-exp-game-body{padding:16px}.post-exp-envelope{padding:24px 17px}.post-exp-page-actions button{flex:1 1 auto;max-width:270px}.post-exp-dialog .post-exp-actions>button{flex:1 1 auto}}
 @media(prefers-reduced-motion:reduce){.post-exp-weather{display:none}.post-exp-envelope-card *{transition:none!important}.post-exp-dialog button,.post-exp-game button{transition:none}}
+
+/* The older postcard dialog draws a cream pseudo-element; experience dialogs use their own dark surface. */
+dialog.post-exp-dialog::before,dialog.post-exp-game::before,dialog.post-exp-envelope::before{content:none!important;display:none!important}
+dialog.post-exp-dialog,dialog.post-exp-game{text-align:left;background:linear-gradient(145deg,#19394e,#0a2135)!important;color:#fce8bb}
+dialog.post-exp-envelope{text-align:center;background:radial-gradient(ellipse at 50% 20%,#24465c,#091b2e 75%)!important;color:#fce8bb}
+.post-exp-game .post-exp-head h2,.post-exp-dialog .post-exp-head h2{text-align:left}
