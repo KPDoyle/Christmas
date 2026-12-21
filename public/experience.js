@@ -97,7 +97,12 @@
       const r=await fetch('/api/recipients?'+query,{headers:context.headers,cache:'no-store'});if(!r.ok)throw Error();const blob=await r.blob();if(!gameDialog.open||!body.isConnected)return;mediaObjectUrl=URL.createObjectURL(blob);const player=make(media.kind==='video'?'video':'audio');player.src=mediaObjectUrl;player.controls=true;player.preload='metadata';body.insertBefore(player,status);status.textContent='Press play to enjoy your message.';stopSound();
     }catch{status.textContent='The recording could not load. Please close and try again.'}
   }
+  function previewActivity(activity,src){
+    if(!activity)return;const img=typeof src==='function'?src():src;
+    switch(activity.type){case 'quiz':playQuiz(activity);break;case 'memory':playMemory(activity);break;case 'jigsaw':playJigsaw(img);break;case 'hunt':playHunt(activity,img);break}
+  }
   window.PostExperience={
+    previewActivity,
     setup(state,options={}){
       if(!state?.experience&&!options.demo)return;
       const key=options.demo?'demo':String(options.key||state.recipientName||'gift');if(setupKey===key)return;setupKey=key;
@@ -117,7 +122,7 @@
       if(!container)return;container.querySelector('.post-exp-page-actions')?.remove();const x=experience===undefined?payload:experience;
       const activity=opts.demo&&experience===undefined?sampleActivity(day):x?.activities?.[day],media=x?.media?.[day];if(!activity&&!media)return;
       const actions=make('div',null,'post-exp-page-actions');actions.setAttribute('aria-label','Activities and personal messages');
-      if(activity)actions.append(button(names[activity.type]||'Play activity',()=>{const img=typeof src==='function'?src():src;switch(activity.type){case 'quiz':playQuiz(activity);break;case 'memory':playMemory(activity);break;case 'jigsaw':playJigsaw(img);break;case 'hunt':playHunt(activity,img);break}},'post-exp-action'));
+      if(activity)actions.append(button(names[activity.type]||'Play activity',()=>previewActivity(activity,src),'post-exp-action'));
       if(media)actions.append(button(media.kind==='video'?'▶ Watch personal video':'♪ Listen to personal message',()=>playMedia(day,media,{...opts,...context}),'post-exp-action'));
       const nav=container.querySelector('.book-controls');if(nav)nav.before(actions);else container.append(actions);
     },

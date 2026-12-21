@@ -4,7 +4,8 @@
   const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
   const button=(text,fn,cls)=>{const b=make('button',text,cls);b.type='button';b.onclick=fn;return b};
   let model,kind,saveCallback,dialog,activeTab='presentation',selectedDay=1,recording,stream,recordTimer,recordFile,mediaUrl;
-  let hasPending=()=>false;
+  let hasPending=()=>false,pageOnly=false;
+  const inlineDrafts=new Map();
   const noun=()=>kind==='book'?'page':'window';
   const nounPlural=()=>noun()+'s';
   const capital=()=>noun()[0].toUpperCase()+noun().slice(1);
@@ -31,7 +32,7 @@
   function selectTab(tab,force=false){
     if(!force&&(activeTab===tab||!allowLeave()))return;hasPending=()=>false;
     stopRecording();recordFile=null;if(mediaUrl)URL.revokeObjectURL(mediaUrl);mediaUrl='';activeTab=tab;
-    for(const b of dialog.querySelectorAll('[data-exp-tab]'))b.setAttribute('aria-selected',String(b.dataset.expTab===tab));
+    for(const b of dialog.querySelectorAll('[data-exp-tab]')){b.hidden=pageOnly&&b.dataset.expTab!=='recordings';b.setAttribute('aria-selected',String(b.dataset.expTab===tab))}
     for(const pane of dialog.querySelectorAll('[data-exp-pane]'))pane.hidden=pane.dataset.expPane!==tab;
     status('');
     if(tab==='presentation')renderSettings();
@@ -75,6 +76,7 @@
     const progress=make('progress');progress.max=count;progress.value=saved;progress.setAttribute('aria-label',label+' coverage');panel.append(progress);p.append(panel);
   }
   function daySelector(p){
+    if(pageOnly){p.append(make('p',capital()+' '+selectedDay+' · Editing this '+noun()+' only','post-exp-intro'));return}
     const row=make('div',null,'post-exp-day'),select=options(model.doors.map((d,i)=>{
       const a=model.experience?.activities?.[i+1],m=model.experience?.media?.[i+1];return [String(i+1),capital()+' '+(i+1)+' · '+(a?activityNames[a.type]:'No activity')+(m?' · Recording':'')];
     }),String(selectedDay));
@@ -84,16 +86,14 @@
     };p.append(row);
   }
   function scopePicker(g,what){
+    if(pageOnly)return {value:'one'};
     const article=what==='activity'?'an':'a',plural=what==='activity'?'activities':'recordings';
     return label(g,'Apply '+what+' to',options([['one','This '+noun()+' only'],['missing','All '+nounPlural()+' without '+article+' '+what],['all','Every '+noun()+' (replace existing '+plural+')']],'one'));
   }
   function daysFor(scope,section){
     const days=model.doors.map((_,i)=>i+1);return scope==='all'?days:scope==='missing'?days.filter(d=>!model.experience?.[section]?.[d]):[selectedDay];
   }
-  function renderActivity(){
-    const p=$('post-exp-activities');p.replaceChildren(make('h3','Make every '+noun()+' interactive'),make('p','Choose an activity for an individual '+noun()+', or apply it across the entire '+kind+'. Pictures and notes stay as they are.','post-exp-intro'));coverage(p,'activities');daySelector(p);
-    const g=make('div',null,'post-exp-fields');p.append(g);
-    const existing=model.experience?.activities?.[selectedDay]||{type:'none'};
+  function activityFields(g,existing,pageNoun,onChange=()=>{}){
     const type=label(g,'Activity type',options(Object.entries(activityNames),existing.type));
     const details=make('div',null,'post-exp-fields');g.append(details);
     let q,answers,correct,explanation,theme;
@@ -106,10 +106,17 @@
         explanation=label(details,'Interesting detail after answering',textarea(a.explanation||'',240,2));
       }else if(type.value==='memory'||type.value==='hunt'){
         theme=label(details,'Theme',options([['animals','Animals'],['christmas','Christmas'],['garden','Garden'],['travel','Travel']],existing.theme||'animals'));
-      }else if(type.value==='jigsaw')details.append(make('p','Each '+noun()+'’s own picture becomes a nine-piece swap puzzle.','post-exp-intro'));
+      }else if(type.value==='jigsaw')details.append(make('p','Each '+pageNoun+'’s own picture becomes a nine-piece swap puzzle.','post-exp-intro'));
     }
     function readActivity(){return type.value==='none'?null:type.value==='quiz'?{type:'quiz',question:q.value,choices:answers.map(x=>x.value),answer:Number(correct.value),explanation:explanation.value}:{type:type.value,theme:theme?.value||'animals'}}
-    type.onchange=showFields;showFields();const original=JSON.stringify(readActivity());
+    type.onchange=()=>{showFields();onChange(readActivity())};details.addEventListener('input',()=>onChange(readActivity()));details.addEventListener('change',()=>onChange(readActivity()));showFields();
+    return {readActivity,getTheme:()=>theme?.value||'animals'};
+  }
+  function renderActivity(){
+    const p=$('post-exp-activities');p.replaceChildren(make('h3','Make every '+noun()+' interactive'),make('p','Choose an activity for an individual '+noun()+', or apply it across the entire '+kind+'. Pictures and notes stay as they are.','post-exp-intro'));coverage(p,'activities');daySelector(p);
+    const g=make('div',null,'post-exp-fields');p.append(g);
+    const existing=model.experience?.activities?.[selectedDay]||{type:'none'};
+    const {readActivity,getTheme}=activityFields(g,existing,noun());const original=JSON.stringify(readActivity());
     hasPending=()=>JSON.stringify(readActivity())!==original;
     const scope=scopePicker(g,'activity'),actions=make('div',null,'post-exp-actions');
     const save=button('Save on '+capital()+' '+selectedDay,async()=>{
@@ -120,10 +127,10 @@
       if(await commit({experience:'1'},{activities:Object.fromEntries(days.map(d=>[d,a]))},'Activity saved on '+days.length+' '+(days.length===1?noun():nounPlural())+'.'))renderActivity();
     },'post-exp-primary');
     scope.onchange=()=>{save.textContent=scope.value==='one'?'Save on '+capital()+' '+selectedDay:scope.value==='all'?'Apply to all '+model.doors.length+' '+nounPlural():'Fill '+daysFor('missing','activities').length+' remaining '+nounPlural()};
-    actions.append(save,button('Add a mix to all empty '+nounPlural(),async()=>{
+    actions.append(save);if(!pageOnly)actions.append(button('Add a mix to all empty '+nounPlural(),async()=>{
       const days=daysFor('missing','activities');if(!days.length){status('Every '+noun()+' already has an activity.');return}
       if(!allowLeave())return;
-      const types=['memory','jigsaw','hunt'],mix=Object.fromEntries(days.map(d=>[d,{type:types[(d-1)%types.length],theme:theme?.value||'animals'}]));
+      const types=['memory','jigsaw','hunt'],mix=Object.fromEntries(days.map(d=>[d,{type:types[(d-1)%types.length],theme:getTheme()}]));
       if(await commit({experience:'1'},{activities:mix},'A mix of activities saved on '+days.length+' '+nounPlural()+'.'))renderActivity();
     }));
     p.append(actions);
@@ -202,7 +209,48 @@
     }));
     p.append(button('Save delivery preferences',()=>commit({experience:'1'},{settings:{occasionDate:date.value,replyEmail:reply.value,trackViews:track.checked}},'Delivery preferences saved.'),'post-exp-primary'));
   }
+  // Embedded page editor: independent of book/note draft state and uses the same validation/schema.
+  function mountPage({container,gift,product,day,save,source,headers,onRecordings,message='' }){
+    if(!container||!gift?.id)return;
+    // Inline quiz inputs sit inside the note form; Enter must not submit the note.
+    container.onkeydown=event=>{if(event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault()}};
+    const pageNoun=product==='book'?'page':'window',title=pageNoun[0].toUpperCase()+pageNoun.slice(1),key=gift.id+':'+day;
+    const saved=gift.experience?.activities?.[day]||null,recording=gift.experience?.media?.[day];
+    const existing=inlineDrafts.has(key)?inlineDrafts.get(key):saved;
+    const fields=make('div',null,'post-exp-inline-fields'),actions=make('div',null,'post-exp-actions');
+    const feedback=make('p',message||((saved?activityNames[saved.type]+' saved':'No activity saved')+(recording?' · Recording saved':'')),'post-exp-inline-status');feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
+    const preview=button('Try activity',()=>{const activity=readActivity();if(!activity)return;
+      if(activity.type==='quiz'&&(!activity.question.trim()||activity.choices.some(v=>!v.trim())||new Set(activity.choices.map(v=>v.trim())).size!==3)){feedback.textContent='Enter a question and three different answers to try your quiz.';return}
+      PostExperience.previewActivity(activity,source);
+    });
+    function update(a){
+      if(JSON.stringify(a)===JSON.stringify(saved))inlineDrafts.delete(key);else inlineDrafts.set(key,a);preview.disabled=!a;feedback.textContent=inlineDrafts.has(key)?'Unsaved activity — select Save activity on '+title+' '+day+'.':(saved?activityNames[saved.type]+' saved':'No activity saved');
+    }
+    const {readActivity}=activityFields(fields,existing||{type:'none'},pageNoun,update);
+    preview.disabled=!readActivity();
+    if(inlineDrafts.has(key))feedback.textContent='Unsaved activity — select Save activity on '+title+' '+day+'.';
+    const saveButton=button('Save activity on '+title+' '+day,async()=>{
+      const a=readActivity();feedback.textContent='Saving activity…';
+      const controls=[...container.querySelectorAll('button,input,textarea,select')].map(n=>[n,n.disabled]);controls.forEach(([n])=>n.disabled=true);
+      try{
+        const updated=await save(a);if(!updated)return;
+        inlineDrafts.delete(key);
+        mountPage({container,gift:updated,product,day,save,source,headers,onRecordings,message:a?'Activity saved on '+title+' '+day+'.':'Activity removed from '+title+' '+day+'.'});
+      }catch(error){feedback.textContent=error.message||'Could not save the activity. Please try again.'}
+      finally{controls.forEach(([n,disabled])=>n.disabled=disabled)}
+    },'post-exp-inline-save');
+    actions.append(saveButton,preview,button('Voice & video',onRecordings));
+    container.replaceChildren(make('h3',title+' '+day+' experience'),fields,actions,feedback);
+    if(recording){
+      const playback=make('div',null,'post-exp-inline-recording');
+      PostExperience.mount(playback,day,source,{media:{[day]:recording},activities:{}},{headers,id:gift.id});
+      container.append(playback);
+    }
+  }
   window.PostExperienceStudio={
-    open({gift,product,day=1,onSaved,tab='activities'}){if(!gift?.id)return;model=gift;kind=product;selectedDay=Math.max(1,Math.min(gift.doors.length,Number(day)||1));saveCallback=onSaved;if(!dialog)makeDialog();$('postExpFor').textContent=(gift.recipientName?'For '+gift.recipientName:'Saved '+kind)+' · '+gift.doors.length+(kind==='book'?' pages':' windows');dialog.showModal();selectTab(tab,true)},
+    mountPage,
+    firstDraft(id){if(!id)return null;const prefix=id+':';return [...inlineDrafts.keys()].filter(k=>k.startsWith(prefix)).map(k=>Number(k.slice(prefix.length))).sort((a,b)=>a-b)[0]||null},
+    discardDrafts(id){for(const k of inlineDrafts.keys())if(k.startsWith(id+':'))inlineDrafts.delete(k)},
+    open({gift,product,day=1,onSaved,tab='activities',onlyPage=false}){if(!gift?.id)return;model=gift;kind=product;pageOnly=onlyPage;selectedDay=Math.max(1,Math.min(gift.doors.length,Number(day)||1));saveCallback=onSaved;if(!dialog)makeDialog();$('postExpFor').textContent=(gift.recipientName?'For '+gift.recipientName:'Saved '+kind)+' · '+gift.doors.length+(kind==='book'?' pages':' windows');dialog.showModal();selectTab(tab,true);dialog.scrollTop=0},
   };
 })();
